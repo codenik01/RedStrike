@@ -376,7 +376,7 @@ class Service:
         table = {"users": sysmon.users_audit, "packages": sysmon.packages_check, "updates": sysmon.updates_status,
                  "services": sysmon.privileged_services, "listening": sysmon.listening_audit, "config": lambda: sysmon.config_monitor(self.state),
                  "privileged": apps.privileged_processes, "credentials": apps.credential_audit, "environment": apps.env_secret_names,
-                 "mounts": apps.mounts_audit, "sudo": sysmon.privileged_ops, "apparmor": sysmon.apparmor}
+                 "mounts": apps.mounts_audit, "sudo": sysmon.privileged_ops, "apparmor": sysmon.apparmor, "bluetooth": sysmon.bluetooth}
         if name == "all":
             with self.lock:
                 out = [fn() for fn in table.values()]

@@ -35,10 +35,10 @@ index 602231a..4be79bf 100644
 -          files: out/*.iso
 +          files: out/nullos-*
 diff --git a/README.md b/README.md
-index ca44e89..5114b87 100644
+index ca44e89..f8972d3 100644
 --- a/README.md
 +++ b/README.md
-@@ -1,34 +1,44 @@
+@@ -1,34 +1,54 @@
 -# NullOS (v4)
 -Black, minimal security OS on Ubuntu 24.04 (Ubuntu's own kernel). amd64 + arm64. Default = tiling desktop (i3) with Hyprland-style gaps, borders, auto-dwindle tiling and a dropdown terminal. Floating mode (Openbox, title bars) is one click away.
 +# NullOS 1.0
@@ -57,7 +57,8 @@ index ca44e89..5114b87 100644
 -Super+Enter terminal | Super+Space start menu | Super+D apps | Super+T security tools | Super+N network | Super+B browser | Super+E files
 +Super+Enter terminal | Super+Space start menu | Super+D apps | Super+T security tools | **Super+S Security Center** | Super+N network | Super+B browser | Super+E files
  Super+Q close | Super+V float | Super+F fullscreen | Super+W tabbed/split | Super+arrows (or h/j/k/l) focus | +Shift move | Super+R resize mode
- Super+1..9 workspace, +Shift move window | Super+Tab next workspace | Super+- scratchpad | F12 dropdown terminal | Super+Shift+S screenshot | Super+Shift+T theme | Super+Shift+E power
+-Super+1..9 workspace, +Shift move window | Super+Tab next workspace | Super+- scratchpad | F12 dropdown terminal | Super+Shift+S screenshot | Super+Shift+T theme | Super+Shift+E power
++Super+1..9 workspace, +Shift move window | Super+Tab next workspace | Super+- scratchpad | F12 dropdown terminal | Super+Shift+S screenshot | Super+Shift+T theme | **Super+Shift+B Bluetooth** | Super+Shift+E power
  Mouse: Super+left-drag moves floating windows, Super+right-drag resizes.
  
 -## Terminal
@@ -88,11 +89,18 @@ index ca44e89..5114b87 100644
 +## Security Center, Super+S
 +Restricted Mode with profiles, an emergency disconnect, audits, sandboxes and labs, where every status is *verified* against the real system. `ns-secure status|enable|disable|kill|release|audit|logs ...`, `ns-sandbox`, `ns-lab`, `ns-pack`, `ns-offline`. Guide and limits: `docs/SECURITY.md`.
 +
++## Bluetooth
++Start menu > Bluetooth, Settings > Bluetooth, or Super+Shift+B: switch on/off, search and pair (headphones, speakers, mice), connect, disconnect, forget, make the computer visible for 3 minutes. Devices that need a PIN (some keyboards) and file transfer: "Full manager" (Blueman). CLI: `ns-bluetooth status|on|off|scan|pair AA:BB:..|connect|disconnect|remove`. Your computer is **never discoverable unless you turn that on**, and `ns-secure audit bluetooth` reports it if it is. A virtual machine has no Bluetooth unless you pass a USB adapter through.
++
 +## Terminal and apps
 +Right-click = Copy / Paste / Paste Selection / Open Tab / Preferences. Files (Thunar), Settings, Wi-Fi (ns-net + tray applet), Audio (pavucontrol), Archives, Text editor (mousepad), Screenshot, Task manager, Images, Calculator, PDF, Firefox. Tool packs: `ns-pack install network|web|forensics|re|cloud`.
 +
 +## Build and test
 +`sudo bash build-iso.sh amd64|arm64` (native arch) or GitHub Actions > build-iso. Each build writes `nullos-<arch>.release.json` (exact size, checksum, installer flag). `sudo bash tests/run-all.sh` runs every test group.
++
++## Already installed with an older build?
++- **Boot menu hidden / `failed to load Boot0001` before boot:** `sudo ns-bootmenu fix` (shows the themed menu and puts NullOS first in the firmware boot order), then reboot. `ns-bootmenu status` shows what the menu will do.
++- **Floating mode did not stick:** fixed in this release (`ns-session` now also sets your remembered login session). You can always pick the layout from the session menu on the login screen.
 +
 +## Known limits
 +See `docs/SECURITY.md` and `docs/INSTALLER.md` ("Not verified"). In short: the installer's disk writing and the first boot of an installed system need a real-VM check on each release; IPv6 and NetworkManager-specific controls report *unsupported/unknown* rather than guess; `ns-autotile` (auto-dwindle) has a pre-existing Python syntax error and does not run: replace its line 2 with `import os; os.environ.pop("DESKTOP_STARTUP_ID", None)` to enable it.
@@ -103,12 +111,15 @@ index ca44e89..5114b87 100644
 +- **Graphical installer** (Calamares): offline, UEFI + BIOS, NullOS-branded; the installed system gets a clean state (no live auto-login, correct sudo rule).
 +- **NullOS boot menu** (live and installed) with "NullOS (Live Mode)" and "Install NullOS" entries.
 +- **Themes**: red (default), blue, green, black & white, each with its own wallpaper; **new login screen**; **Transparency** settings.
++- **Floating mode now sticks** (lightdm remembers each user's last session and `autologin-session` beats the default; `ns-mode` also no longer logs you out when the switch failed).
++- **Boot menu now shows on installed systems** (Calamares ignores its own GRUB defaults when `/etc/default/grub` exists, so Ubuntu's hidden-menu default won; fixed with `/etc/default/grub.d/99-nullos.cfg` + `always_use_defaults`), and the installer puts NullOS first in the firmware boot order.
++- **Bluetooth** (BlueZ + Blueman + PipeWire audio). It was previously masked by the build.
 +- Fixes found in real use: output wrapping, the monitor flagging its own files, apt-lock waits for tool packs, lab leftovers, AppArmor complain-mode profiles no longer shown as a fault.
 +- **Build resilience**: if Ubuntu publishes a kernel metapackage before all of its packages exist (the build then fails with `linux-modules-extra-... not installable`), the build pins the newest *complete* kernel of the same series (never a different HWE series) and records it in `nullos-<arch>.release.json` (`kernel`, `kernel_metapackage_installed`). When the archive is healthy nothing changes. If the metapackage was skipped, run `sudo apt install linux-image-generic` later to get automatic kernel updates.
 +- Earlier fixes still in place: sound (dbus-user-session + rtkit), shutdown without waiting for ENTER, no busy cursor, screen never blanks. Run `ns-diag` and share ~/nullsec-diag.txt if anything misbehaves.
 +- Touched existing files are listed in `docs/CHANGES-existing-files.patch`. `/etc/nftables.conf` is unchanged.
 diff --git a/build-iso.sh b/build-iso.sh
-index 6514f3a..8812e1c 100755
+index 6514f3a..c46ea01 100755
 --- a/build-iso.sh
 +++ b/build-iso.sh
 @@ -33,9 +33,32 @@ printf '#!/bin/sh\nexit 101\n' > "$R/usr/sbin/policy-rc.d"; chmod +x "$R/usr/sbi
@@ -145,7 +156,7 @@ index 6514f3a..8812e1c 100755
  cp "$W/pkgs.ok" "$R/pkgs.txt"
  chroot "$R" /bin/bash -c 'apt-get install -y --no-install-recommends $(tr "\n" " " < /pkgs.txt)'
  
-@@ -70,6 +93,14 @@ locale-gen en_US.UTF-8 >/dev/null; update-locale LANG=en_US.UTF-8
+@@ -70,8 +93,18 @@ locale-gen en_US.UTF-8 >/dev/null; update-locale LANG=en_US.UTF-8
  # NOTE: a regular file, never a symlink to the binary (that overwrote lightdm once)
  rm -f /etc/X11/default-display-manager; echo /usr/sbin/lightdm > /etc/X11/default-display-manager
  systemctl enable lightdm NetworkManager nftables nullos-groups >/dev/null 2>&1 || true
@@ -158,14 +169,19 @@ index 6514f3a..8812e1c 100755
 +/usr/lib/nullos/nullos-secd --selftest || { echo "FATAL: nullos-secd selftest failed"; exit 1; }
 +systemctl enable nullos-secd >/dev/null 2>&1 || { echo "FATAL: cannot enable nullos-secd"; exit 1; }
  systemctl set-default graphical.target
- for s in bluetooth cups cups-browsed avahi-daemon ModemManager apport snapd; do systemctl disable $s 2>/dev/null || true; systemctl mask $s 2>/dev/null || true; done
+-for s in bluetooth cups cups-browsed avahi-daemon ModemManager apport snapd; do systemctl disable $s 2>/dev/null || true; systemctl mask $s 2>/dev/null || true; done
++for s in cups cups-browsed avahi-daemon ModemManager apport snapd; do systemctl disable $s 2>/dev/null || true; systemctl mask $s 2>/dev/null || true; done
++# Bluetooth is a supported feature: make sure the service is unmasked and enabled (it only runs when an adapter is present)
++systemctl unmask bluetooth >/dev/null 2>&1 || true; systemctl enable bluetooth >/dev/null 2>&1 || echo "WARN: could not enable bluetooth.service"
  sed -i 's/^NAME=.*/NAME="NullOS"/' /etc/os-release
-@@ -104,31 +135,60 @@ echo "== 4/6 sanity checks"
+ sed -i 's/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION="NullOS"/' /etc/lsb-release 2>/dev/null || true
+ chmod 440 /etc/sudoers.d/90-nullos-session 2>/dev/null || true
+@@ -104,31 +137,60 @@ echo "== 4/6 sanity checks"
  chroot "$R" /bin/bash -c 'lsinitramfs /boot/initrd.img-* | grep -q "scripts/casper"' || { echo "FATAL: casper missing from initramfs"; exit 1; }
  head -c4 "$R/usr/sbin/lightdm" | grep -q ELF || { echo "FATAL: /usr/sbin/lightdm is not a binary"; exit 1; }
  [ -f "$R/etc/X11/default-display-manager" ] && [ ! -L "$R/etc/X11/default-display-manager" ] || { echo "FATAL: default-display-manager"; exit 1; }
 -for b in xfce4-terminal i3 openbox tint2 rofi zsh nmap thunar mousepad pipewire wireplumber; do chroot "$R" which $b >/dev/null || { echo "FATAL: $b missing"; exit 1; }; done
-+for b in xfce4-terminal i3 openbox tint2 rofi zsh nmap thunar mousepad pipewire wireplumber bwrap jq nft apparmor_parser; do chroot "$R" which $b >/dev/null || { echo "FATAL: $b missing"; exit 1; }; done
++for b in xfce4-terminal i3 openbox tint2 rofi zsh nmap thunar mousepad pipewire wireplumber bwrap jq nft apparmor_parser bluetoothctl blueman-manager; do chroot "$R" which $b >/dev/null || { echo "FATAL: $b missing"; exit 1; }; done
  K=$(ls -1 "$R"/boot/vmlinuz-* | sort -V | tail -1); I=$(ls -1 "$R"/boot/initrd.img-* | sort -V | tail -1)
  cp "$K" "$ISO/casper/vmlinuz"; cp "$I" "$ISO/casper/initrd"; chmod 644 "$ISO/casper/vmlinuz"
 +# installer components: a missing piece is reported loudly and recorded in release.json, but does not stop the build
@@ -223,7 +239,7 @@ index 6514f3a..8812e1c 100755
  menuentry "NullOS live (safe graphics)" {
      linux /casper/vmlinuz boot=casper nomodeset plymouth.enable=0 noprompt ---
      initrd /casper/initrd
-@@ -142,3 +202,26 @@ EOF
+@@ -142,3 +204,26 @@ EOF
  echo "== 6/6 iso"
  grub-mkrescue -o "$OUT/nullos-$ARCH.iso" "$ISO" -- -volid NULLOS
  ls -lh "$OUT/nullos-$ARCH.iso"
@@ -285,18 +301,20 @@ index 0b34241..f35420b 100644
  frame_color = "#e5484d"
  corner_radius = 0
 diff --git a/overlay/etc/skel/.config/i3/config b/overlay/etc/skel/.config/i3/config
-index 17f56ae..a412afb 100644
+index 17f56ae..f29e470 100644
 --- a/overlay/etc/skel/.config/i3/config
 +++ b/overlay/etc/skel/.config/i3/config
-@@ -39,6 +39,8 @@ bindsym $mod+space exec --no-startup-id ns-start
+@@ -39,7 +39,10 @@ bindsym $mod+space exec --no-startup-id ns-start
  bindsym $alt+space exec --no-startup-id ns-start
  bindsym $mod+t exec --no-startup-id ns-menu
  bindsym $alt+t exec --no-startup-id ns-menu
 +bindsym $mod+s exec --no-startup-id ns-security
 +bindsym $alt+s exec --no-startup-id ns-security
  bindsym $mod+n exec --no-startup-id ns-net
++bindsym $mod+Shift+b exec --no-startup-id ns-bluetooth
  bindsym $alt+n exec --no-startup-id ns-net
  bindsym $mod+b exec --no-startup-id ns-browser
+ bindsym $alt+b exec --no-startup-id ns-browser
 diff --git a/overlay/etc/skel/.config/tint2/tint2rc b/overlay/etc/skel/.config/tint2/tint2rc
 index 7173f3e..8e592be 100644
 --- a/overlay/etc/skel/.config/tint2/tint2rc
@@ -360,19 +378,20 @@ index 63c9dac..8ccaa1c 100644
 +# Set to 1 if you do not use ns-sandbox / ns-lab and want that extra hardening.
 +kernel.apparmor_restrict_unprivileged_userns=0
 diff --git a/overlay/usr/local/bin/ns-autostart b/overlay/usr/local/bin/ns-autostart
-index 3f6e17c..b346da8 100755
+index 3f6e17c..fe105f1 100755
 --- a/overlay/usr/local/bin/ns-autostart
 +++ b/overlay/usr/local/bin/ns-autostart
-@@ -12,7 +12,7 @@ run dunst
+@@ -12,7 +12,8 @@ run dunst
  run xfsettingsd
  run tint2
  run nm-applet
 -run spice-vdagent
++compgen -G '/sys/class/bluetooth/*' >/dev/null && run blueman-applet
 +[ -e /run/nullos/block-clipboard ] || run spice-vdagent
  run xfce4-power-manager
  run pasystray
  ( sleep 5; ns-audio fix >/dev/null 2>&1 ) &
-@@ -20,4 +20,9 @@ if [ ! -f ~/.config/nullsec/nofx ]; then run picom --config ~/.config/picom/pico
+@@ -20,4 +21,9 @@ if [ ! -f ~/.config/nullsec/nofx ]; then run picom --config ~/.config/picom/pico
  if [ "$DESKTOP_SESSION" = i3 ] || pgrep -x i3 >/dev/null; then
    pgrep -fx 'python3 /usr/local/bin/ns-autotile' >/dev/null || ( python3 /usr/local/bin/ns-autotile >/dev/null 2>&1 & )
  fi
@@ -383,7 +402,7 @@ index 3f6e17c..b346da8 100755
 +fi
  exit 0
 diff --git a/overlay/usr/local/bin/ns-genmenu b/overlay/usr/local/bin/ns-genmenu
-index 36e6ec7..99217b3 100755
+index 36e6ec7..bde9e2e 100755
 --- a/overlay/usr/local/bin/ns-genmenu
 +++ b/overlay/usr/local/bin/ns-genmenu
 @@ -6,7 +6,7 @@ T=/usr/share/nullsec/tools.tsv; OUT=${1:-$HOME/.config/openbox/menu.xml}
@@ -395,11 +414,12 @@ index 36e6ec7..99217b3 100755
  echo '<item label="run..."><action name="Execute"><command>rofi -show run</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
  echo '<separator/>'
  for c in $(cut -f1 $T | sort -u); do
-@@ -16,6 +16,8 @@ for c in $(cut -f1 $T | sort -u); do
+@@ -16,6 +16,9 @@ for c in $(cut -f1 $T | sort -u); do
  done
  echo '<separator/>'
  echo '<item label="network"><action name="Execute"><command>ns-net</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
 +echo '<item label="security center"><action name="Execute"><command>ns-security</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
++echo '<item label="bluetooth"><action name="Execute"><command>ns-bluetooth</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
 +echo '<item label="install nullos"><action name="Execute"><command>ns-installer</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
  echo '<menu id="m-theme" label="theme">'
  for t in red blue green; do echo "<item label=\"$t\"><action name=\"Execute\"><command>ns-theme $t</command><startupnotify><enabled>no</enabled></startupnotify></action></item>"; done
@@ -450,6 +470,24 @@ index 620984b..62a7819 100755
    evil-winrm) apt_i ruby ruby-dev build-essential; $S gem install evil-winrm;;
    seclists) apt_i git ca-certificates; $S git clone --depth 1 https://github.com/danielmiessler/SecLists /usr/share/seclists;;
    firefox) apt_i wget gnupg ca-certificates; $S install -d -m755 /etc/apt/keyrings
+diff --git a/overlay/usr/local/bin/ns-mode b/overlay/usr/local/bin/ns-mode
+index 9f39498..2e28284 100755
+--- a/overlay/usr/local/bin/ns-mode
++++ b/overlay/usr/local/bin/ns-mode
+@@ -4,6 +4,11 @@ unset DESKTOP_STARTUP_ID
+ m=${1:-}
+ [ -n "$m" ] || m=$(printf '%s\n' tiling floating | rofi -dmenu -p "layout (log out to apply)") || exit 0
+ case "$m" in tiling) s=i3;; floating) s=openbox;; *) echo "usage: ns-mode tiling|floating"; exit 1;; esac
+-sudo ns-session "$s" && mkdir -p ~/.config/nullsec && echo "$m" > ~/.config/nullsec/mode
+-notify-send "layout" "$m - logging out..." 2>/dev/null; sleep 2
++# only claim success, and only log out, if the session really was switched (sudo -n: fail instead of waiting for a password nobody can type)
++if ! out=$(sudo -n ns-session "$s" 2>&1); then
++  msg="could not switch to $m. Run in a terminal:  sudo ns-session $s"
++  echo "$msg"; echo "$out" | tail -3; notify-send "layout" "$msg" 2>/dev/null; exit 1
++fi
++mkdir -p ~/.config/nullsec && echo "$m" > ~/.config/nullsec/mode
++notify-send "layout" "$m - logging out to apply..." 2>/dev/null; sleep 2
+ loginctl terminate-session "${XDG_SESSION_ID:-self}"
 diff --git a/overlay/usr/local/bin/ns-pack b/overlay/usr/local/bin/ns-pack
 index 65f43d4..4b07469 100755
 --- a/overlay/usr/local/bin/ns-pack
@@ -502,8 +540,64 @@ index 65f43d4..4b07469 100755
 +  update) ns-install __update;;
 +  *) echo "usage: ns-pack list | profiles | search TERM | info NAME | install NAME|PROFILE|apt:PKG | remove PKG | update";;
  esac
+diff --git a/overlay/usr/local/bin/ns-session b/overlay/usr/local/bin/ns-session
+index 330b0df..b20476f 100755
+--- a/overlay/usr/local/bin/ns-session
++++ b/overlay/usr/local/bin/ns-session
+@@ -1,5 +1,48 @@
+ #!/usr/bin/env bash
+ unset DESKTOP_STARTUP_ID
+-# sudo ns-session openbox|i3   (takes effect after logout)
+-[ "$1" = openbox ] || [ "$1" = i3 ] || { echo "usage: sudo ns-session openbox|i3"; exit 1; }
+-sed -i "s/^user-session=.*/user-session=$1/" /etc/lightdm/lightdm.conf.d/99-nullsec.conf && echo "session set to $1; log out to apply"
++# sudo ns-session openbox|i3   (takes effect at the next login)
++# lightdm decides the session from several places; changing only the system default is NOT enough on an installed system:
++#   1. user-session=         system default (used for users that have no remembered choice)
++#   2. autologin-session=    if "log in automatically" was chosen, THIS overrides the default
++#   3. the user's remembered session (AccountsService XSession + ~/.dmrc): the login screen pre-selects it, and it beats the default
++# All three are set, so the new layout really is what you get after logging out and in.
++R=${NS_ROOT:-}
++s=${1:-}
++[ "$s" = openbox ] || [ "$s" = i3 ] || { echo "usage: sudo ns-session openbox|i3"; exit 1; }
++
++ini_set() { # ini_set FILE SECTION KEY VALUE  (keeps every other line)
++  local f=$1 sec=$2 key=$3 val=$4
++  [ -f "$f" ] || printf '[%s]\n' "$sec" > "$f"
++  grep -q "^\[$sec\]" "$f" || printf '\n[%s]\n' "$sec" >> "$f"
++  awk -v sec="$sec" -v key="$key" -v val="$val" '
++    function flush() { if (insec && !done) { print key "=" val; done = 1 } }
++    /^\[/ { flush(); insec = ($0 == "[" sec "]") }
++    insec && index($0, key "=") == 1 { if (!done) { print key "=" val; done = 1 } ; next }
++    { print }
++    END { flush() }' "$f" > "$f.nstmp" && cat "$f.nstmp" > "$f" && rm -f "$f.nstmp"
++}
++
++# 1. system default
++conf=$R/etc/lightdm/lightdm.conf.d/99-nullsec.conf
++mkdir -p "$(dirname "$conf")"
++if grep -q '^user-session=' "$conf" 2>/dev/null; then sed -i "s/^user-session=.*/user-session=$s/" "$conf"; else ini_set "$conf" "Seat:*" user-session "$s"; fi
++echo "default session: $s"
++
++# 2. autologin-session (wherever the installer or an admin put it)
++for f in "$R/etc/lightdm/lightdm.conf" "$R"/etc/lightdm/lightdm.conf.d/*.conf; do
++  [ -f "$f" ] && grep -q '^autologin-session=' "$f" && { sed -i "s/^autologin-session=.*/autologin-session=$s/" "$f"; echo "auto-login session: $s (${f#"$R"})"; }
++done
++
++# 3. the invoking user's remembered session
++u=${SUDO_USER:-}
++if [ -z "$u" ]; then echo "(run as 'sudo ns-session $s' from your own account to change your remembered session too)"; exit 0; fi
++if ! [[ $u =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || ! id "$u" >/dev/null 2>&1; then echo "not changing the remembered session: unknown user"; exit 0; fi
++uid=$(id -u "$u")
++if [ -z "$R" ] && [ "$uid" -lt 1000 ]; then echo "not changing the remembered session of a system account"; exit 0; fi
++home=$(getent passwd "$u" | cut -d: -f6)
++as=$R/var/lib/AccountsService/users/$u
++mkdir -p "$(dirname "$as")"; ini_set "$as" User XSession "$s"; chmod 600 "$as"; echo "remembered session for $u: $s"
++if [ -n "$home" ] && [ -d "$R$home" ]; then
++  printf '[Desktop]\nSession=%s\n' "$s" > "$R$home/.dmrc"; chown "$u": "$R$home/.dmrc" 2>/dev/null || true; chmod 644 "$R$home/.dmrc"
++fi
++echo "session set to $s; log out to apply"
 diff --git a/overlay/usr/local/bin/ns-settings b/overlay/usr/local/bin/ns-settings
-index a2231c7..cd9a715 100755
+index a2231c7..67b4c1d 100755
 --- a/overlay/usr/local/bin/ns-settings
 +++ b/overlay/usr/local/bin/ns-settings
 @@ -1,7 +1,7 @@
@@ -511,11 +605,11 @@ index a2231c7..cd9a715 100755
  unset DESKTOP_STARTUP_ID
  mode=$(cat ~/.config/nullsec/mode 2>/dev/null || echo tiling)
 -c=$(printf '%s\n' "All settings" "Appearance (GTK theme, icons, fonts)" "Display / resolution" "Keyboard" "Mouse / touchpad" "Audio mixer" "Audio: test / unmute" "Power" "Wi-Fi / network" "Accent colour (red / blue / green)" "Wallpaper" "Text size (HiDPI)" "Effects on/off" "Layout: switch tiling <-> floating" | rofi -dmenu -i -p settings) || exit 0
-+c=$(printf '%s\n' "All settings" "Appearance (GTK theme, icons, fonts)" "Display / resolution" "Keyboard" "Mouse / touchpad" "Audio mixer" "Audio: test / unmute" "Power" "Wi-Fi / network" "Theme (red / blue / green / black & white)" "Wallpaper" "Text size (HiDPI)" "Transparency..." "Effects on/off" "Layout: switch tiling <-> floating" | rofi -dmenu -i -p settings) || exit 0
++c=$(printf '%s\n' "All settings" "Appearance (GTK theme, icons, fonts)" "Display / resolution" "Keyboard" "Mouse / touchpad" "Audio mixer" "Audio: test / unmute" "Power" "Wi-Fi / network" "Bluetooth" "Theme (red / blue / green / black & white)" "Wallpaper" "Text size (HiDPI)" "Transparency..." "Effects on/off" "Layout: switch tiling <-> floating" | rofi -dmenu -i -p settings) || exit 0
  case "$c" in
    "All settings") exec xfce4-settings-manager;;
    Appearance*) exec xfce4-appearance-settings;;
-@@ -12,7 +12,8 @@ case "$c" in
+@@ -12,9 +12,11 @@ case "$c" in
    "Audio: test"*) exec ns-term ns-audio test;;
    Power) exec xfce4-power-manager-settings;;
    Wi-Fi*) exec ns-net;;
@@ -525,8 +619,11 @@ index a2231c7..cd9a715 100755
    Wallpaper) exec ns-wallpaper pick;;
    "Text size"*) s=$(printf '%s\n' 96 120 144 168 192 | rofi -dmenu -p "dpi") && ns-dpi "$s";;
    Effects*) exec ns-fx toggle;;
++  Bluetooth*) exec ns-bluetooth;;
+   Layout*) exec ns-mode;;
+ esac
 diff --git a/overlay/usr/local/bin/ns-start b/overlay/usr/local/bin/ns-start
-index bed4117..0a93af5 100755
+index bed4117..434a888 100755
 --- a/overlay/usr/local/bin/ns-start
 +++ b/overlay/usr/local/bin/ns-start
 @@ -2,7 +2,7 @@
@@ -534,19 +631,21 @@ index bed4117..0a93af5 100755
  # NullOS start menu (logo button / Super+Space): apps, settings, power. Everything is clickable.
  sub() { rofi -dmenu -i -p "$1"; }
 -c=$(printf '%s\n' "Applications" "Files" "Terminal" "Browser" "Text editor" "Calculator" "PDF viewer" "Images" "Archives" "Task manager" "Screenshot" "Security tools" "Network / Wi-Fi" "Settings >" "Power >" | sub nullos) || exit 0
-+c=$({ printf '%s\n' "Applications" "Files" "Terminal" "Browser" "Text editor" "Calculator" "PDF viewer" "Images" "Archives" "Task manager" "Screenshot" "Security tools" "Security Center" "Network / Wi-Fi" "Settings >" "Power >"; grep -qw boot=casper /proc/cmdline 2>/dev/null && echo "Install NullOS"; } | sub nullos) || exit 0
++c=$({ printf '%s\n' "Applications" "Files" "Terminal" "Browser" "Text editor" "Calculator" "PDF viewer" "Images" "Archives" "Task manager" "Screenshot" "Security tools" "Security Center" "Network / Wi-Fi" "Bluetooth" "Settings >" "Power >"; grep -qw boot=casper /proc/cmdline 2>/dev/null && echo "Install NullOS"; } | sub nullos) || exit 0
  case "$c" in
    Applications) exec rofi -show drun;;
    Files) exec thunar;;
-@@ -16,6 +16,8 @@ case "$c" in
+@@ -16,7 +16,10 @@ case "$c" in
    "Task manager") exec xfce4-taskmanager;;
    Screenshot) exec xfce4-screenshooter;;
    "Security tools") exec ns-menu;;
 +  "Security Center") exec ns-security;;
 +  "Install NullOS") exec ns-installer;;
    "Network / Wi-Fi") exec ns-net;;
++  "Bluetooth") exec ns-bluetooth;;
    "Settings >") exec ns-settings;;
    "Power >") exec ns-power;;
+ esac
 diff --git a/overlay/usr/local/bin/ns-theme b/overlay/usr/local/bin/ns-theme
 index 76f7cbb..772de6b 100755
 --- a/overlay/usr/local/bin/ns-theme
@@ -627,10 +726,10 @@ index 7d3aacc..816ef33 100755
  elif [ "$a" = restore ]; then
    a=$(cat "$C/wallpaper" 2>/dev/null || echo default)
 diff --git a/packages.txt b/packages.txt
-index 36baadf..27816af 100644
+index 36baadf..6542fe5 100644
 --- a/packages.txt
 +++ b/packages.txt
-@@ -15,3 +15,21 @@ nmap masscan ffuf gobuster whatweb sqlmap hydra john aircrack-ng hcxtools hcxdum
+@@ -15,3 +15,25 @@ nmap masscan ffuf gobuster whatweb sqlmap hydra john aircrack-ng hcxtools hcxdum
  gdb radare2 binwalk foremost libimage-exiftool-perl python3-pwntools python3-impacket
  pipewire-audio libspa-0.2-modules pasystray fonts-dejavu-core fonts-liberation xdg-user-dirs
  dbus-user-session rtkit
@@ -652,3 +751,7 @@ index 36baadf..27816af 100644
 +grub-efi-arm64-bin
 +grub-efi-arm64-signed
 +shim-signed
++bluez
++bluez-obexd
++blueman
++libspa-0.2-bluetooth

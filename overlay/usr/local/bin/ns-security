@@ -55,7 +55,7 @@ labs() {
 }
 
 audits() {
-  local a; a=$(printf '%s\n' all users credentials environment privileged listening services config packages updates mounts sudo apparmor | menu audit) || return
+  local a; a=$(printf '%s\n' all users credentials environment privileged listening services config packages updates mounts sudo apparmor bluetooth | menu audit) || return
   term "ns-secure audit $a | less -R"
 }
 

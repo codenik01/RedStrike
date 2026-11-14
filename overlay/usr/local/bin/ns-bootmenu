@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+unset DESKTOP_STARTUP_ID
+# ns-bootmenu status        show what the boot menu will do
+# ns-bootmenu fix           (root) show the themed NullOS boot menu on an installed system, and boot NullOS first
+# ns-bootmenu efi-first     (root, UEFI) put the NullOS entry first in the firmware boot order
+# Why: Ubuntu's stock /etc/default/grub hides the menu (GRUB_TIMEOUT_STYLE=hidden, GRUB_TIMEOUT=0) and the firmware may try a
+# stale entry for the removed install ISO first, printing "BdsDxe: failed to load Boot0001 ... Not Found" on every boot.
+R=${NS_ROOT:-}; SHARE=${NS_SHARE:-/usr/share/nullos}; EFI=${NS_EFI_DIR:-/sys/firmware/efi}
+DROPIN=$R/etc/default/grub.d/99-nullos.cfg
+dropin_text() { cat <<'CFG'
+# NullOS boot menu. grub-mkconfig sources this AFTER /etc/default/grub, so Ubuntu's stock hidden-menu defaults
+# (GRUB_TIMEOUT_STYLE=hidden, GRUB_TIMEOUT=0) cannot win. Survives kernel updates and update-grub.
+GRUB_TIMEOUT_STYLE=menu
+GRUB_TIMEOUT=5
+GRUB_TERMINAL_OUTPUT=gfxterm
+GRUB_GFXMODE=auto
+GRUB_GFXPAYLOAD_LINUX=keep
+GRUB_THEME=/boot/grub/themes/nullos/theme.txt
+CFG
+}
+need_root() { [ -n "$R" ] || [ "$(id -u)" = 0 ] || { echo "run as root: sudo ns-bootmenu $1"; exit 1; }; }
+
+efi_first() {
+  [ -d "$EFI" ] || { echo "not a UEFI boot: nothing to reorder"; return 0; }
+  local out num order new e; local -a arr
+  out=$(efibootmgr 2>/dev/null) || { echo "efibootmgr cannot read the boot entries"; return 0; }
+  num=$(printf '%s\n' "$out" | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*?[[:space:]]+NullOS([[:space:]].*)?$/\1/p' | head -1)
+  [ -n "$num" ] || { echo "no 'NullOS' boot entry found"; return 0; }
+  order=$(printf '%s\n' "$out" | sed -nE 's/^BootOrder:[[:space:]]*//p' | head -1)
+  new=$num; IFS=, read -ra arr <<<"$order"
+  for e in "${arr[@]}"; do [[ $e =~ ^[0-9A-Fa-f]{4}$ ]] && [ "${e^^}" != "${num^^}" ] && new="$new,$e"; done
+  [ "$order" = "$new" ] && { echo "NullOS ($num) is already first in the boot order"; return 0; }
+  efibootmgr -o "$new" >/dev/null && echo "boot order is now $new (NullOS first)"
+}
+
+case "${1:-status}" in
+  efi-first) need_root efi-first; efi_first;;
+  fix)
+    need_root fix
+    if [ -d "$SHARE/grub-theme" ]; then mkdir -p "$R/boot/grub/themes"; rm -rf "$R/boot/grub/themes/nullos"; cp -r "$SHARE/grub-theme" "$R/boot/grub/themes/nullos"; echo "theme installed in /boot/grub/themes/nullos"
+    else echo "theme files not found in $SHARE/grub-theme"; exit 1; fi
+    mkdir -p "$R/etc/default/grub.d"; dropin_text > "$DROPIN"; echo "wrote /etc/default/grub.d/99-nullos.cfg (menu, 5 s, graphical terminal, theme)"
+    update-grub 2>&1 | tail -3 || true
+    efi_first
+    echo "done. Reboot to see the NullOS boot menu.";;
+  status)
+    # shellcheck disable=SC1090,SC1091  # sourcing the same files grub-mkconfig sources
+    ( set +u; [ -f "$R/etc/default/grub" ] && . "$R/etc/default/grub"; for x in "$R"/etc/default/grub.d/*.cfg; do [ -e "$x" ] && . "$x"; done
+      echo "menu style : ${GRUB_TIMEOUT_STYLE:-menu}   timeout: ${GRUB_TIMEOUT:-5}s   terminal: ${GRUB_TERMINAL_OUTPUT:-console}   theme: ${GRUB_THEME:-none}"
+      if [ "${GRUB_TIMEOUT_STYLE:-menu}" = hidden ] || [ "${GRUB_TIMEOUT:-5}" = 0 ]; then echo "=> the menu is HIDDEN (boots straight through). Run: sudo ns-bootmenu fix"; else echo "=> the boot menu will be shown"; fi
+      [ -f "$R/boot/grub/themes/nullos/theme.txt" ] && echo "theme files : present" || echo "theme files : MISSING (sudo ns-bootmenu fix)" );;
+  *) sed -n '3,6p' "$0" | sed 's/^# \?//'; exit 2;;
+esac

@@ -1,39 +1,48 @@
 #!/usr/bin/env bash
 unset DESKTOP_STARTUP_ID
-# sudo ns-session openbox|i3 [--apply]   (root via sudo; run by ns-mode)
-# Sets the desktop session EVERYWHERE LightDM or the greeter may look, because any one of them can override the others:
-#   * /etc/lightdm/lightdm.conf  (written by the installer; LightDM reads it LAST, so it beats lightdm.conf.d/99-nullsec.conf)
-#   * /etc/lightdm/lightdm.conf.d/*.conf  (user-session, and autologin-session when present)
-#   * the user's remembered session: ~/.dmrc and AccountsService (the greeter prefers these over the config files)
-# --apply restarts LightDM (it only reads its config at start-up, so a plain logout keeps the old session in live/auto-login mode).
-s=${1:-}; [ "$s" = openbox ] || [ "$s" = i3 ] || { echo "usage: sudo ns-session openbox|i3 [--apply]"; exit 1; }
-[ "$(id -u)" -eq 0 ] || { echo "run with sudo"; exit 1; }
-set_key() {  # set_key FILE KEY VALUE : replace KEY if present (in [Seat:*]), otherwise add it under [Seat:*]
-  f=$1; k=$2; v=$3
-  if grep -q "^[#[:space:]]*$k=" "$f" 2>/dev/null; then sed -i "s|^[#[:space:]]*$k=.*|$k=$v|" "$f"
-  elif grep -q '^\[Seat:\*\]' "$f" 2>/dev/null; then sed -i "/^\[Seat:\*\]/a $k=$v" "$f"
-  else printf '[Seat:*]\n%s=%s\n' "$k" "$v" >> "$f"; fi
+# sudo ns-session openbox|i3   (takes effect at the next login)
+# lightdm decides the session from several places; changing only the system default is NOT enough on an installed system:
+#   1. user-session=         system default (used for users that have no remembered choice)
+#   2. autologin-session=    if "log in automatically" was chosen, THIS overrides the default
+#   3. the user's remembered session (AccountsService XSession + ~/.dmrc): the login screen pre-selects it, and it beats the default
+# All three are set, so the new layout really is what you get after logging out and in.
+R=${NS_ROOT:-}
+s=${1:-}
+[ "$s" = openbox ] || [ "$s" = i3 ] || { echo "usage: sudo ns-session openbox|i3"; exit 1; }
+
+ini_set() { # ini_set FILE SECTION KEY VALUE  (keeps every other line)
+  local f=$1 sec=$2 key=$3 val=$4
+  [ -f "$f" ] || printf '[%s]\n' "$sec" > "$f"
+  grep -q "^\[$sec\]" "$f" || printf '\n[%s]\n' "$sec" >> "$f"
+  awk -v sec="$sec" -v key="$key" -v val="$val" '
+    function flush() { if (insec && !done) { print key "=" val; done = 1 } }
+    /^\[/ { flush(); insec = ($0 == "[" sec "]") }
+    insec && index($0, key "=") == 1 { if (!done) { print key "=" val; done = 1 } ; next }
+    { print }
+    END { flush() }' "$f" > "$f.nstmp" && cat "$f.nstmp" > "$f" && rm -f "$f.nstmp"
 }
-mkdir -p /etc/lightdm/lightdm.conf.d
-[ -f /etc/lightdm/lightdm.conf.d/99-nullsec.conf ] || printf '[Seat:*]\nuser-session=%s\n' "$s" > /etc/lightdm/lightdm.conf.d/99-nullsec.conf
-for f in /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.d/*.conf; do
-  [ -f "$f" ] || continue
-  if grep -q '^[[:space:]]*\(user-session\|autologin-session\)=' "$f"; then
-    sed -i "s|^[[:space:]]*user-session=.*|user-session=$s|; s|^[[:space:]]*autologin-session=.*|autologin-session=$s|" "$f"
-  fi
+
+# 1. system default
+conf=$R/etc/lightdm/lightdm.conf.d/99-nullsec.conf
+mkdir -p "$(dirname "$conf")"
+if grep -q '^user-session=' "$conf" 2>/dev/null; then sed -i "s/^user-session=.*/user-session=$s/" "$conf"; else ini_set "$conf" "Seat:*" user-session "$s"; fi
+echo "default session: $s"
+
+# 2. autologin-session (wherever the installer or an admin put it)
+for f in "$R/etc/lightdm/lightdm.conf" "$R"/etc/lightdm/lightdm.conf.d/*.conf; do
+  [ -f "$f" ] && grep -q '^autologin-session=' "$f" && { sed -i "s/^autologin-session=.*/autologin-session=$s/" "$f"; echo "auto-login session: $s (${f#"$R"})"; }
 done
-# the file lightdm reads last must carry the value even if it had no session line yet
-set_key /etc/lightdm/lightdm.conf.d/99-nullsec.conf user-session "$s"
-grep -q '^autologin-user=' /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.d/*.conf 2>/dev/null && \
-  set_key "$(grep -l '^autologin-user=' /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.d/*.conf 2>/dev/null | tail -1)" autologin-session "$s"
-# remembered session of the human who ran sudo (and of the live user)
-u=${SUDO_USER:-}; [ -n "$u" ] && [ "$u" != root ] || u=$(logname 2>/dev/null || true)
-if [ -n "$u" ] && [ "$u" != root ] && home=$(getent passwd "$u" | cut -d: -f6) && [ -d "$home" ]; then
-  printf '[Desktop]\nSession=%s\n' "$s" > "$home/.dmrc"; chown "$u": "$home/.dmrc"
-  uid=$(id -u "$u"); busctl --system call org.freedesktop.Accounts /org/freedesktop/Accounts/User"$uid" org.freedesktop.Accounts.User SetXSession s "$s" >/dev/null 2>&1 || true
-  # the GTK greeter also keeps its own copy of the last session
-  for st in /var/lib/lightdm/.cache/lightdm-gtk-greeter/state; do [ -f "$st" ] && sed -i "s|^last-session=.*|last-session=$s|" "$st"; done
+
+# 3. the invoking user's remembered session
+u=${SUDO_USER:-}
+if [ -z "$u" ]; then echo "(run as 'sudo ns-session $s' from your own account to change your remembered session too)"; exit 0; fi
+if ! [[ $u =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || ! id "$u" >/dev/null 2>&1; then echo "not changing the remembered session: unknown user"; exit 0; fi
+uid=$(id -u "$u")
+if [ -z "$R" ] && [ "$uid" -lt 1000 ]; then echo "not changing the remembered session of a system account"; exit 0; fi
+home=$(getent passwd "$u" | cut -d: -f6)
+as=$R/var/lib/AccountsService/users/$u
+mkdir -p "$(dirname "$as")"; ini_set "$as" User XSession "$s"; chmod 600 "$as"; echo "remembered session for $u: $s"
+if [ -n "$home" ] && [ -d "$R$home" ]; then
+  printf '[Desktop]\nSession=%s\n' "$s" > "$R$home/.dmrc"; chown "$u": "$R$home/.dmrc" 2>/dev/null || true; chmod 644 "$R$home/.dmrc"
 fi
-[ -f "/usr/share/xsessions/$s.desktop" ] || echo "warning: /usr/share/xsessions/$s.desktop is missing"
-echo "session set to $s"
-if [ "${2:-}" = --apply ]; then systemctl --no-block restart lightdm; else echo "log out to apply"; fi
+echo "session set to $s; log out to apply"

@@ -19,7 +19,7 @@ case "$c" in
   "Security Center") exec ns-security;;
   "Install NullOS") exec ns-installer;;
   "Network / Wi-Fi") exec ns-net;;
-  Bluetooth) exec ns-bluetooth;;
+  "Bluetooth") exec ns-bluetooth;;
   "Settings >") exec ns-settings;;
   "Power >") exec ns-power;;
 esac

@@ -10,7 +10,7 @@ Boot the ISO: **NullOS (Live Mode)** to try it, or **Install NullOS** to go stra
 ## Keys (Super; Alt works for the core ones)
 Super+Enter terminal | Super+Space start menu | Super+D apps | Super+T security tools | **Super+S Security Center** | Super+N network | Super+B browser | Super+E files
 Super+Q close | Super+V float | Super+F fullscreen | Super+W tabbed/split | Super+arrows (or h/j/k/l) focus | +Shift move | Super+R resize mode
-Super+1..9 workspace, +Shift move window | Super+Tab next workspace | Super+- scratchpad | F12 dropdown terminal | Super+Shift+S screenshot | Super+Shift+T theme | Super+Shift+E power
+Super+1..9 workspace, +Shift move window | Super+Tab next workspace | Super+- scratchpad | F12 dropdown terminal | Super+Shift+S screenshot | Super+Shift+T theme | **Super+Shift+B Bluetooth** | Super+Shift+E power
 Mouse: Super+left-drag moves floating windows, Super+right-drag resizes.
 
 ## Look
@@ -23,19 +23,21 @@ Mouse: Super+left-drag moves floating windows, Super+right-drag resizes.
 ## Security Center, Super+S
 Restricted Mode with profiles, an emergency disconnect, audits, sandboxes and labs, where every status is *verified* against the real system. `ns-secure status|enable|disable|kill|release|audit|logs ...`, `ns-sandbox`, `ns-lab`, `ns-pack`, `ns-offline`. Guide and limits: `docs/SECURITY.md`.
 
+## Bluetooth
+Start menu > Bluetooth, Settings > Bluetooth, or Super+Shift+B: switch on/off, search and pair (headphones, speakers, mice), connect, disconnect, forget, make the computer visible for 3 minutes. Devices that need a PIN (some keyboards) and file transfer: "Full manager" (Blueman). CLI: `ns-bluetooth status|on|off|scan|pair AA:BB:..|connect|disconnect|remove`. Your computer is **never discoverable unless you turn that on**, and `ns-secure audit bluetooth` reports it if it is. A virtual machine has no Bluetooth unless you pass a USB adapter through.
+
 ## Terminal and apps
 Right-click = Copy / Paste / Paste Selection / Open Tab / Preferences. Files (Thunar), Settings, Wi-Fi (ns-net + tray applet), Audio (pavucontrol), Archives, Text editor (mousepad), Screenshot, Task manager, Images, Calculator, PDF, Firefox. Tool packs: `ns-pack install network|web|forensics|re|cloud`.
 
 ## Build and test
 `sudo bash build-iso.sh amd64|arm64` (native arch) or GitHub Actions > build-iso. Each build writes `nullos-<arch>.release.json` (exact size, checksum, installer flag). `sudo bash tests/run-all.sh` runs every test group.
 
-## Known limits
-See `docs/SECURITY.md` and `docs/INSTALLER.md` ("Not verified"). In short: the installer's disk writing and the first boot of an installed system need a real-VM check on each release; IPv6 and NetworkManager-specific controls report *unsupported/unknown* rather than guess; not yet verified on real hardware: Bluetooth pairing (needs a USB/passthrough adapter in a VM) and the boot fix on UTM.
+## Already installed with an older build?
+- **Boot menu hidden / `failed to load Boot0001` before boot:** `sudo ns-bootmenu fix` (shows the themed menu and puts NullOS first in the firmware boot order), then reboot. `ns-bootmenu status` shows what the menu will do.
+- **Floating mode did not stick:** fixed in this release (`ns-session` now also sets your remembered login session). You can always pick the layout from the session menu on the login screen.
 
-## Fixes in this update
-- **Floating mode now really switches.** `ns-session` sets the session in every place LightDM/the greeter look (`/etc/lightdm/lightdm.conf`, which the installer writes and which beat the old setting, `conf.d`, `~/.dmrc`, AccountsService) and `ns-mode` restarts LightDM so it is applied (live auto-login only reads its config at start). `ns-autotile` syntax error fixed.
-- **Boot after install**: stale firmware entry for the removed ISO is deleted and NullOS put first (`ns-bootfix`, also a repair tool, see `docs/INSTALLER.md`).
-- **Bluetooth**: BlueZ + Blueman, enabled at boot, tray applet, `ns-bluetooth [manager|on|off|status]`, entries in the start menu and Settings, PipeWire audio over Bluetooth.
+## Known limits
+See `docs/SECURITY.md` and `docs/INSTALLER.md` ("Not verified"). In short: the installer's disk writing and the first boot of an installed system need a real-VM check on each release; IPv6 and NetworkManager-specific controls report *unsupported/unknown* rather than guess; `ns-autotile` (auto-dwindle) has a pre-existing Python syntax error and does not run: replace its line 2 with `import os; os.environ.pop("DESKTOP_STARTUP_ID", None)` to enable it.
 
 ## Release 1.0 (production)
 Everything below is new relative to the original live image:
@@ -43,6 +45,9 @@ Everything below is new relative to the original live image:
 - **Graphical installer** (Calamares): offline, UEFI + BIOS, NullOS-branded; the installed system gets a clean state (no live auto-login, correct sudo rule).
 - **NullOS boot menu** (live and installed) with "NullOS (Live Mode)" and "Install NullOS" entries.
 - **Themes**: red (default), blue, green, black & white, each with its own wallpaper; **new login screen**; **Transparency** settings.
+- **Floating mode now sticks** (lightdm remembers each user's last session and `autologin-session` beats the default; `ns-mode` also no longer logs you out when the switch failed).
+- **Boot menu now shows on installed systems** (Calamares ignores its own GRUB defaults when `/etc/default/grub` exists, so Ubuntu's hidden-menu default won; fixed with `/etc/default/grub.d/99-nullos.cfg` + `always_use_defaults`), and the installer puts NullOS first in the firmware boot order.
+- **Bluetooth** (BlueZ + Blueman + PipeWire audio). It was previously masked by the build.
 - Fixes found in real use: output wrapping, the monitor flagging its own files, apt-lock waits for tool packs, lab leftovers, AppArmor complain-mode profiles no longer shown as a fault.
 - **Build resilience**: if Ubuntu publishes a kernel metapackage before all of its packages exist (the build then fails with `linux-modules-extra-... not installable`), the build pins the newest *complete* kernel of the same series (never a different HWE series) and records it in `nullos-<arch>.release.json` (`kernel`, `kernel_metapackage_installed`). When the archive is healthy nothing changes. If the metapackage was skipped, run `sudo apt install linux-image-generic` later to get automatic kernel updates.
 - Earlier fixes still in place: sound (dbus-user-session + rtkit), shutdown without waiting for ENTER, no busy cursor, screen never blanks. Run `ns-diag` and share ~/nullsec-diag.txt if anything misbehaves.

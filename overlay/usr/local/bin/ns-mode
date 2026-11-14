@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 unset DESKTOP_STARTUP_ID
-# ns-mode [tiling|floating] : switch between i3 (tiling) and Openbox (floating, title bars); the desktop restarts to apply
+# ns-mode [tiling|floating] : switch between i3 (tiling) and Openbox (floating, title bars) and log out to apply
 m=${1:-}
-[ -n "$m" ] || m=$(printf '%s\n' tiling floating | rofi -dmenu -p "layout (desktop restarts to apply)") || exit 0
+[ -n "$m" ] || m=$(printf '%s\n' tiling floating | rofi -dmenu -p "layout (log out to apply)") || exit 0
 case "$m" in tiling) s=i3;; floating) s=openbox;; *) echo "usage: ns-mode tiling|floating"; exit 1;; esac
+# only claim success, and only log out, if the session really was switched (sudo -n: fail instead of waiting for a password nobody can type)
+if ! out=$(sudo -n ns-session "$s" 2>&1); then
+  msg="could not switch to $m. Run in a terminal:  sudo ns-session $s"
+  echo "$msg"; echo "$out" | tail -3; notify-send "layout" "$msg" 2>/dev/null; exit 1
+fi
 mkdir -p ~/.config/nullsec && echo "$m" > ~/.config/nullsec/mode
-notify-send "layout" "$m - restarting the desktop..." 2>/dev/null; sleep 1
-# --apply restarts LightDM so the new session is really used (a plain logout re-used the old one)
-sudo ns-session "$s" --apply || { notify-send "layout" "could not switch ($s)" 2>/dev/null; exit 1; }
+notify-send "layout" "$m - logging out to apply..." 2>/dev/null; sleep 2
+loginctl terminate-session "${XDG_SESSION_ID:-self}"

@@ -12,8 +12,7 @@ run dunst
 run xfsettingsd
 run tint2
 run nm-applet
-rfkill unblock bluetooth 2>/dev/null
-run blueman-applet
+compgen -G '/sys/class/bluetooth/*' >/dev/null && run blueman-applet
 [ -e /run/nullos/block-clipboard ] || run spice-vdagent
 run xfce4-power-manager
 run pasystray

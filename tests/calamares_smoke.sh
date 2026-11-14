@@ -12,5 +12,6 @@ L=$(mktemp); (cd /tmp && QT_QPA_PLATFORM=offscreen timeout 20 calamares -d >"$L"
 grep -q 'Loaded branding component "nullos"' "$L"; ok "NullOS branding loads" $?
 [ "$(grep -c 'ViewModule.*loading complete' "$L")" -ge 6 ]; ok "all 6 interactive pages load (welcome, locale, keyboard, partition, users, summary)" $?
 grep -q 'CppJobModule "shellprocess@prepare" loading complete' "$L"; ok "the NullOS prepare step (shellprocess@prepare) loads" $?
+grep -q 'CppJobModule "shellprocess@finalize" loading complete' "$L"; ok "the NullOS finalize step (boot order) loads" $?
 [ "$(grep -c 'deprecated' "$L")" = 0 ]; ok "no deprecated configuration keys" $?
 rm -f "$L"; [ $f -eq 0 ] && echo "CALSMOKE: ALL PASSED" || echo "CALSMOKE: $f FAILED"; exit $f

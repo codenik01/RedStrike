@@ -102,8 +102,9 @@ python3 -m compileall -q /usr/lib/nullos || { echo "FATAL: nullos-secd does not 
 /usr/lib/nullos/nullos-secd --selftest || { echo "FATAL: nullos-secd selftest failed"; exit 1; }
 systemctl enable nullos-secd >/dev/null 2>&1 || { echo "FATAL: cannot enable nullos-secd"; exit 1; }
 systemctl set-default graphical.target
-systemctl unmask bluetooth >/dev/null 2>&1 || true; systemctl enable bluetooth >/dev/null 2>&1 || true   # Bluetooth is on (turn it off with: ns-bluetooth off)
 for s in cups cups-browsed avahi-daemon ModemManager apport snapd; do systemctl disable $s 2>/dev/null || true; systemctl mask $s 2>/dev/null || true; done
+# Bluetooth is a supported feature: make sure the service is unmasked and enabled (it only runs when an adapter is present)
+systemctl unmask bluetooth >/dev/null 2>&1 || true; systemctl enable bluetooth >/dev/null 2>&1 || echo "WARN: could not enable bluetooth.service"
 sed -i 's/^NAME=.*/NAME="NullOS"/' /etc/os-release
 sed -i 's/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION="NullOS"/' /etc/lsb-release 2>/dev/null || true
 chmod 440 /etc/sudoers.d/90-nullos-session 2>/dev/null || true
@@ -118,7 +119,7 @@ mkdir -p /var/lib/apt/lists/partial
 for u in plymouth-start plymouth-quit plymouth-quit-wait plymouth-read-write plymouth-switch-root plymouth-reboot plymouth-poweroff plymouth-halt plymouth-kexec; do
   systemctl mask $u.service >/dev/null 2>&1 || true
 done
-for p in casper lightdm lightdm-gtk-greeter i3-wm openbox dbus-user-session bluez blueman; do
+for p in casper lightdm lightdm-gtk-greeter i3-wm openbox dbus-user-session; do
   dpkg -s $p 2>/dev/null | grep -q 'Status: install ok installed' || { echo "FATAL: $p is not installed"; exit 1; }
 done
 chmod -x /etc/update-motd.d/* 2>/dev/null || true
@@ -136,7 +137,7 @@ echo "== 4/6 sanity checks"
 chroot "$R" /bin/bash -c 'lsinitramfs /boot/initrd.img-* | grep -q "scripts/casper"' || { echo "FATAL: casper missing from initramfs"; exit 1; }
 head -c4 "$R/usr/sbin/lightdm" | grep -q ELF || { echo "FATAL: /usr/sbin/lightdm is not a binary"; exit 1; }
 [ -f "$R/etc/X11/default-display-manager" ] && [ ! -L "$R/etc/X11/default-display-manager" ] || { echo "FATAL: default-display-manager"; exit 1; }
-for b in xfce4-terminal i3 openbox tint2 rofi zsh nmap thunar mousepad pipewire wireplumber bwrap jq nft apparmor_parser; do chroot "$R" which $b >/dev/null || { echo "FATAL: $b missing"; exit 1; }; done
+for b in xfce4-terminal i3 openbox tint2 rofi zsh nmap thunar mousepad pipewire wireplumber bwrap jq nft apparmor_parser bluetoothctl blueman-manager; do chroot "$R" which $b >/dev/null || { echo "FATAL: $b missing"; exit 1; }; done
 K=$(ls -1 "$R"/boot/vmlinuz-* | sort -V | tail -1); I=$(ls -1 "$R"/boot/initrd.img-* | sort -V | tail -1)
 cp "$K" "$ISO/casper/vmlinuz"; cp "$I" "$ISO/casper/initrd"; chmod 644 "$ISO/casper/vmlinuz"
 # installer components: a missing piece is reported loudly and recorded in release.json, but does not stop the build

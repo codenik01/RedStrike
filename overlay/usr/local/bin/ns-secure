@@ -128,7 +128,7 @@ def main(argv):
   kill [--keep-links] | release   emergency disconnect / release
   changes                         what the last transition changed
   logs [-n N] [--kind K]          security event log
-  audit [users|packages|updates|services|listening|config|privileged|credentials|environment|mounts|sudo|apparmor|all]
+  audit [users|packages|updates|services|listening|config|privileged|credentials|environment|mounts|sudo|apparmor|bluetooth|all]
   connections | routes | mac      network visibility, IP & route protection, MAC state
   creds fix                       tighten loose permissions on credential files
   baseline accept                 accept current state of monitored files

@@ -112,6 +112,36 @@ def apparmor():
                  "system", False, True, None, False, lim)
 
 
+# ---- Bluetooth -----------------------------------------------------------------------------
+BT_SYS = "/sys/class/bluetooth"
+
+
+def bluetooth():
+    lim = ["A pairing protects each connection, but a Bluetooth radio that is switched on can be reached by nearby devices. Switch it off when unused: ns-bluetooth off."]
+    try:
+        present = os.path.isdir(BT_SYS) and bool(os.listdir(BT_SYS))
+    except OSError:
+        present = False
+    if not present:
+        return check("sys.bluetooth", "Bluetooth", UNSUPPORTED, "no Bluetooth adapter present (in a VM, pass a USB adapter through)", "system", False, False, None, False, lim)
+    rc, out, _ = run(["bluetoothctl", "show"])
+    if rc != 0 or "Powered:" not in out:
+        return check("sys.bluetooth", "Bluetooth", UNKNOWN, "adapter present but its state could not be read (is bluetooth.service running?)", "system", False, None, None, False, lim)
+    kv = {}
+    for ln in out.splitlines():
+        if ":" in ln and not ln.startswith("Controller"):
+            k, _, v = ln.strip().partition(":")
+            kv[k.strip()] = v.strip()
+    rc2, dev, _ = run(["bluetoothctl", "devices", "Paired"])
+    paired = [l for l in dev.splitlines() if l.startswith("Device ")] if rc2 == 0 else []
+    if kv.get("Powered") != "yes":
+        return check("sys.bluetooth", "Bluetooth", INACTIVE, "adapter is switched off (%d paired device(s) remembered)" % len(paired), "system", False, True, None, False, lim, paired)
+    if kv.get("Discoverable") == "yes":
+        return check("sys.bluetooth", "Bluetooth", DEGRADED, "on AND discoverable: visible to every device nearby (BlueZ switches this off by itself after a few minutes)",
+                     "system", False, True, False, False, lim, paired)
+    return check("sys.bluetooth", "Bluetooth", ACTIVE, "on, not discoverable; %d paired device(s)" % len(paired), "system", False, True, None, False, lim, paired)
+
+
 # ---- services ------------------------------------------------------------------------------
 def _addr_port(s):
     a, _, p = s.rpartition(":")

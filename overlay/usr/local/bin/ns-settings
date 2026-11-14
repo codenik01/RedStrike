@@ -12,11 +12,11 @@ case "$c" in
   "Audio: test"*) exec ns-term ns-audio test;;
   Power) exec xfce4-power-manager-settings;;
   Wi-Fi*) exec ns-net;;
-  Bluetooth) exec ns-bluetooth;;
   Theme*) exec ns-theme;;
   Transparency*) exec ns-transparency;;
   Wallpaper) exec ns-wallpaper pick;;
   "Text size"*) s=$(printf '%s\n' 96 120 144 168 192 | rofi -dmenu -p "dpi") && ns-dpi "$s";;
   Effects*) exec ns-fx toggle;;
+  Bluetooth*) exec ns-bluetooth;;
   Layout*) exec ns-mode;;
 esac
