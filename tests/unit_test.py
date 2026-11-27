@@ -1,10 +1,10 @@
 """Unit tests for the security-critical pure logic (no kernel needed)."""
 import json, os, shutil, stat, subprocess, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); OVL = os.path.join(HERE, "..", "overlay")
-TMP = tempfile.mkdtemp(prefix="nullos-unit-")
-os.environ["NULLOS_ROOT"] = TMP
-os.environ["NULLOS_PROFILES"] = os.path.join(OVL, "usr/share/nullos/profiles")
-sys.path.insert(0, os.path.join(OVL, "usr/lib/nullos"))
+TMP = tempfile.mkdtemp(prefix="redstrike-unit-")
+os.environ["REDSTRIKE_ROOT"] = TMP
+os.environ["REDSTRIKE_PROFILES"] = os.path.join(OVL, "usr/share/redstrike/profiles")
+sys.path.insert(0, os.path.join(OVL, "usr/lib/redstrike"))
 from secd import core, net, sysmon, apps, service  # noqa: E402
 
 
@@ -59,10 +59,10 @@ class Ruleset(unittest.TestCase):
 class Verifier(unittest.TestCase):
     """The verifier must refuse to say 'verified' for permissive rules (synthetic nft JSON)."""
     def objs(self, out_rules, policy="drop"):
-        o = [{"table": {"family": "inet", "name": "nullos"}},
-             {"chain": {"name": "output", "table": "nullos", "family": "inet", "hook": "output", "prio": -10, "policy": policy}}]
+        o = [{"table": {"family": "inet", "name": "redstrike"}},
+             {"chain": {"name": "output", "table": "redstrike", "family": "inet", "hook": "output", "prio": -10, "policy": policy}}]
         for r in out_rules:
-            o.append({"rule": {"family": "inet", "table": "nullos", "chain": "output", "expr": r}})
+            o.append({"rule": {"family": "inet", "table": "redstrike", "chain": "output", "expr": r}})
         return o
     P = prof(outbound=dict(ON, vpn_interfaces=[]))
     def test_unconditional_accept(self):
@@ -150,7 +150,7 @@ class Credentials(unittest.TestCase):
         self.assertTrue(by[".ssh"]["issue"])
         self.assertIsNone(by["credentials"]["issue"])
     def test_fix_tightens_only_group_other_bits(self):
-        os.environ["NULLOS_ROOT"] = ""   # paths in findings are absolute
+        os.environ["REDSTRIKE_ROOT"] = ""   # paths in findings are absolute
         core.ROOT = ""
         try:
             fixed, skipped = apps.credential_fix()

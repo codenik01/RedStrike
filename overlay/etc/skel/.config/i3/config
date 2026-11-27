@@ -1,4 +1,4 @@
-# NullOS tiling session (i3) - Hyprland-style: gaps, accent borders, auto-dwindle, dropdown terminal
+# RedStrike tiling session (i3) - Hyprland-style: gaps, accent borders, auto-dwindle, dropdown terminal
 set $mod Mod4
 set $alt Mod1
 font pango:JetBrains Mono 10
@@ -31,21 +31,20 @@ set $ws8 "8"
 set $ws9 "9"
 
 # ---- keys (Super = main; Alt also works for the core set) ----
-bindsym $mod+Return exec --no-startup-id ns-term
-bindsym $alt+Return exec --no-startup-id ns-term
+bindsym $mod+Return exec --no-startup-id rs-term
+bindsym $alt+Return exec --no-startup-id rs-term
 bindsym $mod+d exec --no-startup-id rofi -show drun
 bindsym $alt+d exec --no-startup-id rofi -show drun
-bindsym $mod+space exec --no-startup-id ns-start
-bindsym $alt+space exec --no-startup-id ns-start
-bindsym $mod+t exec --no-startup-id ns-menu
-bindsym $alt+t exec --no-startup-id ns-menu
-bindsym $mod+s exec --no-startup-id ns-security
-bindsym $alt+s exec --no-startup-id ns-security
-bindsym $mod+n exec --no-startup-id ns-net
-bindsym $mod+Shift+b exec --no-startup-id ns-bluetooth
-bindsym $alt+n exec --no-startup-id ns-net
-bindsym $mod+b exec --no-startup-id ns-browser
-bindsym $alt+b exec --no-startup-id ns-browser
+bindsym $mod+space exec --no-startup-id rs-start
+bindsym $alt+space exec --no-startup-id rs-start
+bindsym $mod+t exec --no-startup-id rs-menu
+bindsym $alt+t exec --no-startup-id rs-menu
+bindsym $mod+s exec --no-startup-id rs-security
+bindsym $alt+s exec --no-startup-id rs-security
+bindsym $mod+n exec --no-startup-id rs-net
+bindsym $alt+n exec --no-startup-id rs-net
+bindsym $mod+b exec --no-startup-id rs-browser
+bindsym $alt+b exec --no-startup-id rs-browser
 bindsym $mod+e exec --no-startup-id thunar
 bindsym $alt+e exec --no-startup-id thunar
 bindsym $mod+q kill
@@ -54,8 +53,8 @@ bindsym $mod+v floating toggle
 bindsym $alt+v floating toggle
 bindsym $mod+f fullscreen toggle
 bindsym $alt+f fullscreen toggle
-bindsym $mod+Shift+e exec --no-startup-id ns-power
-bindsym $alt+Shift+e exec --no-startup-id ns-power
+bindsym $mod+Shift+e exec --no-startup-id rs-power
+bindsym $alt+Shift+e exec --no-startup-id rs-power
 bindsym $mod+Shift+d exec --no-startup-id rofi -show run
 bindsym $alt+Shift+d exec --no-startup-id rofi -show run
 bindsym $mod+w layout toggle tabbed split
@@ -63,7 +62,7 @@ bindsym $mod+Shift+x exec --no-startup-id i3lock -c 0a0a0a
 bindsym $mod+Shift+s exec --no-startup-id xfce4-screenshooter -r
 bindsym $mod+minus scratchpad show
 bindsym $mod+Shift+minus move scratchpad
-bindsym $mod+Shift+t exec --no-startup-id ns-theme
+bindsym $mod+Shift+t exec --no-startup-id rs-theme
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+r restart
 bindsym $mod+Tab workspace next
@@ -152,4 +151,4 @@ bar {
     modifier none
 }
 
-exec_always --no-startup-id ns-autostart
+exec_always --no-startup-id rs-autostart

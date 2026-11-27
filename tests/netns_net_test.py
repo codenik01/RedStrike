@@ -2,9 +2,9 @@
 Not a mock: loads rulesets with nft, reads them back, probes with real sockets."""
 import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); OVL = os.path.join(HERE, "..", "overlay")
-sys.path.insert(0, os.path.join(OVL, "usr/lib/nullos"))
-os.environ.setdefault("NULLOS_ROOT", "/tmp/nroot-x")
-os.environ.setdefault("NULLOS_PROFILES", os.path.join(OVL, "usr/share/nullos/profiles"))
+sys.path.insert(0, os.path.join(OVL, "usr/lib/redstrike"))
+os.environ.setdefault("REDSTRIKE_ROOT", "/tmp/nroot-x")
+os.environ.setdefault("REDSTRIKE_PROFILES", os.path.join(OVL, "usr/share/redstrike/profiles"))
 from secd import core, net
 
 fails = 0
@@ -19,7 +19,7 @@ def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 sh("ip link set lo up; ip link add v0 type veth peer name v1; ip addr add 10.0.0.2/24 dev v0; ip link set v0 up; ip link set v1 up; ip route add default via 10.0.0.1")
 os.makedirs(os.path.dirname(core.P("/etc/resolv.conf")), exist_ok=True); os.makedirs(core.P("/run"), exist_ok=True)
 open(core.P("/etc/resolv.conf"), "w").write("nameserver 10.0.0.1\n")
-# baseline like NullOS ships
+# baseline like RedStrike ships
 sh("nft -f " + os.path.join(OVL, "etc/nftables.conf"))
 
 profiles = core.load_profiles()
@@ -50,19 +50,19 @@ ok(net.probe(4, 53) == "blocked", "behavioural probe: DNS to non-configured reso
 ok(net.table_json("filter") is not None, "baseline 'inet filter' table still present (we never replaced it)")
 
 # 3. TAMPERING must be detected: delete one rule
-objs = net.table_json("nullos")
+objs = net.table_json("redstrike")
 h = None
 for o in objs:
     if "rule" in o and o["rule"]["chain"] == "output" and any("drop" in e for e in o["rule"]["expr"]) and len(o["rule"]["expr"]) > 1:
         h = o["rule"]["handle"]; break
-sh("nft delete rule inet nullos output handle %d" % h)
+sh("nft delete rule inet redstrike output handle %d" % h)
 res2 = {c["id"]: c for c in net.verify_firewall(p, script)}
 ok(res2["net.ruleset"]["status"] == "failed", "tamper (rule deleted) -> fingerprint FAILED")
 ok(res2["net.outbound"]["status"] == "failed", "tamper (rule deleted) -> outbound FAILED, not 'verified'")
 
 # 4. a permissive 'accept all' injected into output must be caught by invariants AND probe
 good, _, _, script = net.apply_firewall(p)
-sh("nft insert rule inet nullos output accept")
+sh("nft insert rule inet redstrike output accept")
 res3 = {c["id"]: c for c in net.verify_firewall(p, script)}
 ok(res3["net.outbound"]["status"] == "failed", "injected 'accept' -> outbound FAILED: %s" % res3["net.outbound"]["detail"][:90])
 ok(net.probe(4, 9) == "sent", "…and the probe confirms traffic now leaks")
@@ -102,14 +102,14 @@ ok(net.probe(4, 9) == "sent", "traffic flows again after release")
 
 # 9. atomic replace: re-applying twice leaves exactly one table, no duplicates
 net.apply_firewall(p); net.apply_firewall(p)
-ok(sh("nft list tables").stdout.count("table inet nullos\n") == 1, "re-apply is idempotent (single table)")
+ok(sh("nft list tables").stdout.count("table inet redstrike\n") == 1, "re-apply is idempotent (single table)")
 net.remove_firewall()
 
 # 10. a broken ruleset must NOT change anything (atomicity)
 before = net.table_json("filter")
 bad = dict(p); bad["controls"] = dict(p["controls"])
-r = subprocess.run(["nft", "-f", "-"], input="table inet nullos\ndelete table inet nullos\ntable inet nullos { chain output { type filter hook output priority -10; policy drop; bogus rule } }\n", capture_output=True, text=True)
-ok(r.returncode != 0 and net.table_json("nullos") is None, "invalid ruleset is rejected atomically (nothing half-applied)")
+r = subprocess.run(["nft", "-f", "-"], input="table inet redstrike\ndelete table inet redstrike\ntable inet redstrike { chain output { type filter hook output priority -10; policy drop; bogus rule } }\n", capture_output=True, text=True)
+ok(r.returncode != 0 and net.table_json("redstrike") is None, "invalid ruleset is rejected atomically (nothing half-applied)")
 ok(net.digest(before) == net.digest(net.table_json("filter")), "baseline unchanged by a failed apply")
 
 print("\nRESULT:", "ALL PASSED" if fails == 0 else "%d FAILED" % fails)

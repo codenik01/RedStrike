@@ -2,8 +2,8 @@
 NOT be reported as active, and a profile with on_failure=fallback-deny must fall back to a full network deny."""
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); OVL = os.path.join(HERE, "..", "overlay")
-os.environ.setdefault("NULLOS_ROOT", "/tmp/fp-root"); os.environ.setdefault("NULLOS_PROFILES", os.path.join(OVL, "usr/share/nullos/profiles"))
-sys.path.insert(0, os.path.join(OVL, "usr/lib/nullos"))
+os.environ.setdefault("REDSTRIKE_ROOT", "/tmp/fp-root"); os.environ.setdefault("REDSTRIKE_PROFILES", os.path.join(OVL, "usr/share/redstrike/profiles"))
+sys.path.insert(0, os.path.join(OVL, "usr/lib/redstrike"))
 from secd import core, net, service
 fails = 0
 def ok(c, m):

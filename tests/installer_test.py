@@ -1,4 +1,4 @@
-"""Static + behavioural validation of the NullOS installer configuration (cannot boot an installer here; this proves
+"""Static + behavioural validation of the RedStrike installer configuration (cannot boot an installer here; this proves
 everything that CAN be proven: names, schemas, ordering, packages, and the shell steps run against a fake target)."""
 import glob, json, os, re, shutil, subprocess, sys, tempfile
 import yaml
@@ -22,7 +22,7 @@ def modules_dir():
 MD = modules_dir()
 
 # 1. every file parses
-files = glob.glob(CAL + "/*.conf") + glob.glob(CAL + "/modules/*.conf") + [CAL + "/branding/nullos/branding.desc"]
+files = glob.glob(CAL + "/*.conf") + glob.glob(CAL + "/modules/*.conf") + [CAL + "/branding/redstrike/branding.desc"]
 bad = []
 for f in files:
     try: load(f)
@@ -79,42 +79,42 @@ okset = {"adm", "cdrom", "dip", "plugdev", "audio", "video", "sudo"}
 ok(set(groups) <= okset, "default groups all exist in the image: %s" % groups)
 if os.path.exists("/etc/group"):
     ex = {l.split(":")[0] for l in open("/etc/group")}; ok(set(groups) <= ex, "…and exist on a stock Ubuntu 24.04 (checked here)")
-ok("ns" in usr["user"]["forbidden_names"] and "root" in usr["user"]["forbidden_names"], "'root' and the live user 'ns' cannot be chosen as the new account")
+ok("rs" in usr["user"]["forbidden_names"] and "root" in usr["user"]["forbidden_names"], "'root' and the live user 'rs' cannot be chosen as the new account")
 ok(usr["sudoersGroup"] == "sudo" and usr["setRootPassword"] is False, "admin via sudo group; no separate root password (the security service authorises group sudo)")
 
 # 7. the pre-bootloader shell steps, executed for real against a fake target
 sp = load(CAL + "/modules/shellprocess_prepare.conf")
 T = tempfile.mkdtemp(); R = T + "/target"; CD = T + "/cdrom/casper"
-os.makedirs(R + "/etc/lightdm/lightdm.conf.d"); os.makedirs(R + "/boot"); os.makedirs(CD); os.makedirs(R + "/var/lib/nullos"); os.makedirs(R + "/var/log/nullos"); os.makedirs(R + "/etc/sudoers.d")
-shutil.copy(os.path.join(OVL, "etc/sudoers.d/90-nullos-session"), R + "/etc/sudoers.d/"); os.chmod(R + "/etc/sudoers.d/90-nullos-session", 0o440)
-shutil.copy(os.path.join(OVL, "etc/lightdm/lightdm.conf.d/99-nullsec.conf"), R + "/etc/lightdm/lightdm.conf.d/")
-orig = open(R + "/etc/lightdm/lightdm.conf.d/99-nullsec.conf").read()
-open(CD + "/vmlinuz", "w").write("KERNEL"); open(R + "/var/lib/nullos/state.json", "w").write("{live}")
-ok("autologin-user=ns" in orig, "(precondition) the live lightdm config does auto-login 'ns'")
+os.makedirs(R + "/etc/lightdm/lightdm.conf.d"); os.makedirs(R + "/boot"); os.makedirs(CD); os.makedirs(R + "/var/lib/redstrike"); os.makedirs(R + "/var/log/redstrike"); os.makedirs(R + "/etc/sudoers.d")
+shutil.copy(os.path.join(OVL, "etc/sudoers.d/90-redstrike-session"), R + "/etc/sudoers.d/"); os.chmod(R + "/etc/sudoers.d/90-redstrike-session", 0o440)
+shutil.copy(os.path.join(OVL, "etc/lightdm/lightdm.conf.d/99-redstrike.conf"), R + "/etc/lightdm/lightdm.conf.d/")
+orig = open(R + "/etc/lightdm/lightdm.conf.d/99-redstrike.conf").read()
+open(CD + "/vmlinuz", "w").write("KERNEL"); open(R + "/var/lib/redstrike/state.json", "w").write("{live}")
+ok("autologin-user=rs" in orig, "(precondition) the live lightdm config does auto-login 'rs'")
 for step in sp["script"]:
     cmd = step["command"].replace("${ROOT}", R).replace("/cdrom/casper", CD).replace("$(uname -r)", "6.8.0-test")
     r = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True)
     ok(r.returncode == 0, "step exits 0: %s" % step["command"][:70])
-now = open(R + "/etc/lightdm/lightdm.conf.d/99-nullsec.conf").read()
+now = open(R + "/etc/lightdm/lightdm.conf.d/99-redstrike.conf").read()
 ok("autologin-user" not in now, "live auto-login line removed from the installed system")
 ok(all(l in now for l in orig.splitlines() if l.strip() and not l.startswith("autologin-user")), "…every OTHER lightdm setting (session, greeter) is kept")
 ok(open(R + "/boot/vmlinuz-6.8.0-test").read() == "KERNEL", "kernel copied to the name grub expects when it was missing")
 open(R + "/boot/vmlinuz-6.8.0-test", "w").write("EXISTING")
 subprocess.run(["sh", "-c", sp["script"][1]["command"].replace("${ROOT}", R).replace("/cdrom/casper", CD).replace("$(uname -r)", "6.8.0-test")])
 ok(open(R + "/boot/vmlinuz-6.8.0-test").read() == "EXISTING", "an existing kernel is never overwritten")
-ok(not os.path.exists(R + "/var/lib/nullos") and not os.path.exists(R + "/var/log/nullos"), "live-session security state/log are not carried to the new system")
-ok("%sudo ALL=(ALL) NOPASSWD: /usr/local/bin/ns-session" in open(R + "/etc/sudoers.d/90-nullos-session").read(), "desktop-mode sudo rule now applies to group sudo, not the live user 'ns'")
+ok(not os.path.exists(R + "/var/lib/redstrike") and not os.path.exists(R + "/var/log/redstrike"), "live-session security state/log are not carried to the new system")
+ok("%sudo ALL=(ALL) NOPASSWD: /usr/local/bin/rs-session" in open(R + "/etc/sudoers.d/90-redstrike-session").read(), "desktop-mode sudo rule now applies to group sudo, not the live user 'rs'")
 if shutil.which("visudo"):
-    r = subprocess.run(["visudo", "-cf", R + "/etc/sudoers.d/90-nullos-session"], capture_output=True, text=True)
+    r = subprocess.run(["visudo", "-cf", R + "/etc/sudoers.d/90-redstrike-session"], capture_output=True, text=True)
     ok(r.returncode == 0, "…and the resulting sudoers file is syntactically valid (visudo -c)")
-    ok(oct(os.stat(R + "/etc/sudoers.d/90-nullos-session").st_mode & 0o777) in ("0o440", "0o644", "0o640", "0o600"), "…permissions preserved")
+    ok(oct(os.stat(R + "/etc/sudoers.d/90-redstrike-session").st_mode & 0o777) in ("0o440", "0o644", "0o640", "0o600"), "…permissions preserved")
 else: skipped.append("visudo syntax check (sudo not installed)")
 shutil.rmtree(T)
 
 # 8. branding
-B = CAL + "/branding/nullos"; bd = load(B + "/branding.desc")
+B = CAL + "/branding/redstrike"; bd = load(B + "/branding.desc")
 ok(all(os.path.exists(os.path.join(B, bd["images"][k])) for k in bd["images"]) and os.path.exists(B + "/" + bd["slideshow"]), "branding images and slideshow exist")
-ok(bd["componentName"] == "nullos" and S["branding"] == "nullos", "branding name matches settings.conf")
+ok(bd["componentName"] == "redstrike" and S["branding"] == "redstrike", "branding name matches settings.conf")
 q = open(B + "/show.qml").read(); ok(q.count("{") == q.count("}") and "Presentation" in q, "slideshow QML is balanced and uses Presentation")
 
 # 9. packages: everything the installer needs is in packages.txt; names resolve on Ubuntu
@@ -128,10 +128,10 @@ if shutil.which("apt-cache"):
     ok(not unk, "package names resolve in the Ubuntu archive %s" % (unk or ""))
 
 # 10. launcher + menu integration
-r = subprocess.run([os.path.join(OVL, "usr/local/bin/ns-installer")], capture_output=True, text=True)
+r = subprocess.run([os.path.join(OVL, "usr/local/bin/rs-installer")], capture_output=True, text=True)
 live = "boot=casper" in open("/proc/cmdline").read()
-ok(live or (r.returncode == 1 and "only runs from the live session" in r.stderr), "ns-installer refuses outside the live session (exit %d)" % r.returncode)
-st = open(os.path.join(OVL, "usr/local/bin/ns-start")).read()
-ok("boot=casper" in st and '"Install NullOS") exec ns-installer' in st, "start menu offers 'Install NullOS' only in the live session")
-ok(os.path.exists(OVL + "/usr/share/applications/nullos-installer.desktop"), ".desktop entry shipped")
+ok(live or (r.returncode == 1 and "only runs from the live session" in r.stderr), "rs-installer refuses outside the live session (exit %d)" % r.returncode)
+st = open(os.path.join(OVL, "usr/local/bin/rs-start")).read()
+ok("boot=casper" in st and '"Install RedStrike") exec rs-installer' in st, "start menu offers 'Install RedStrike' only in the live session")
+ok(os.path.exists(OVL + "/usr/share/applications/redstrike-installer.desktop"), ".desktop entry shipped")
 print("\nSKIPPED:", skipped or "none"); print("RESULT:", "ALL PASSED" if not fails else "%d FAILED" % fails); sys.exit(1 if fails else 0)

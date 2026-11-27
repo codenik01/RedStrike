@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Generates NullOS artwork from tools/assets-src: wallpapers (red = the source image, blue/green by hue rotation,
+"""Generates RedStrike artwork from tools/assets-src: wallpapers (red = the source image, blue/green by hue rotation,
 black-and-white), the GRUB theme (background + 9-slice menu images) and the installer welcome image.
 Run:  python3 tools/make-assets.py     (needs Pillow; fonts-jetbrains-mono for text)"""
 import colorsys, os
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..")
-BG = os.path.join(ROOT, "overlay/usr/share/backgrounds/nullos"); GT = os.path.join(ROOT, "overlay/usr/share/nullos/grub-theme")
-ICON = os.path.join(ROOT, "overlay/usr/share/icons/hicolor/256x256/apps/nullos.png")
+BG = os.path.join(ROOT, "overlay/usr/share/backgrounds/redstrike"); GT = os.path.join(ROOT, "overlay/usr/share/redstrike/grub-theme")
+ICON = os.path.join(ROOT, "overlay/usr/share/icons/hicolor/256x256/apps/redstrike.png")
 RED = (229, 72, 77)
 FONT = next((p for p in ("/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf") if os.path.exists(p)), None)
 FONTB = next((p for p in ("/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf") if os.path.exists(p)), FONT)
@@ -33,7 +33,7 @@ def wallpapers():
 
 
 def glow_background(w, h, with_logo=True):
-    """Dark panel with red diagonal light streaks, the NullOS mark and name (mock-up: boot screen)."""
+    """Dark panel with red diagonal light streaks, the RedStrike mark and name (mock-up: boot screen)."""
     base = Image.new("RGB", (w, h), (5, 5, 6))
     glow = Image.new("RGB", (w, h), (0, 0, 0)); d = ImageDraw.Draw(glow)
     d.polygon([(0, int(h * .62)), (int(w * .30), 0), (int(w * .335), 0), (0, int(h * .70))], fill=(150, 20, 28))
@@ -46,7 +46,7 @@ def glow_background(w, h, with_logo=True):
         base.paste(icon, ((w - s) // 2, int(h * .075)), icon)
         d = ImageDraw.Draw(base)
         f1 = ImageFont.truetype(FONTB, int(h * .075)); f2 = ImageFont.truetype(FONT, int(h * .026))
-        t1, t2 = "Null", "OS"; wd = d.textlength(t1 + t2, font=f1); x = (w - wd) / 2; y = int(h * .075) + s + int(h * .012)
+        t1, t2 = "Red", "Strike"; wd = d.textlength(t1 + t2, font=f1); x = (w - wd) / 2; y = int(h * .075) + s + int(h * .012)
         d.text((x, y), t1, font=f1, fill=(235, 235, 235)); d.text((x + d.textlength(t1, font=f1), y), t2, font=f1, fill=RED)
         tag = "Secure   \u2022   Minimal   \u2022   Private"; d.text(((w - d.textlength(tag, font=f2)) / 2, y + int(h * .09)), tag, font=f2, fill=(190, 190, 190))
     return base
@@ -76,7 +76,7 @@ def grub_theme():
 
 
 def welcome():
-    glow_background(640, 360).save(os.path.join(ROOT, "overlay/etc/calamares/branding/nullos/welcome.png"), optimize=True)
+    glow_background(640, 360).save(os.path.join(ROOT, "overlay/etc/calamares/branding/redstrike/welcome.png"), optimize=True)
 
 
 if __name__ == "__main__":

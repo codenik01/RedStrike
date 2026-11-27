@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=RedStrike-Login
+Comment=RedStrike login screen
+[X-GNOME-Metatheme]
+GtkTheme=RedStrike-Login

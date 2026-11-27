@@ -7,7 +7,7 @@ for f in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
          /usr/share/doc/fzf/examples/key-bindings.zsh; do [ -r $f ] && source $f; done
 
 zmodload zsh/nearcolor 2>/dev/null
-# prompt:  [ip] [target] user@host path   (accent colour follows ns-theme)
+# prompt:  [ip] [target] user@host path   (accent colour follows rs-theme)
 _ipp() {
   local i=$(ip -4 -o addr show tun0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
   [ -z "$i" ] && i=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)

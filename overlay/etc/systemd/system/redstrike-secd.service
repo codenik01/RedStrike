@@ -1,0 +1,25 @@
+[Unit]
+Description=RedStrike Security Service (applies and VERIFIES security policy)
+After=local-fs.target nftables.service NetworkManager.service
+Wants=nftables.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/redstrike/redstrike-secd
+Restart=on-failure
+RestartSec=3
+# /run/redstrike holds the status summary and runtime flags; keep them across service restarts
+RuntimeDirectory=redstrike
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+StateDirectory=redstrike
+LogsDirectory=redstrike
+UMask=0077
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+ProtectControlGroups=yes
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install RedStrike
+Comment=Install RedStrike to this computer (live session only)
+Exec=rs-installer
+Icon=redstrike
+Terminal=false
+Categories=System;

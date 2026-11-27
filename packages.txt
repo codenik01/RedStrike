@@ -33,7 +33,3 @@ grub-efi-amd64-signed
 grub-efi-arm64-bin
 grub-efi-arm64-signed
 shim-signed
-bluez
-bluez-obexd
-blueman
-libspa-0.2-bluetooth

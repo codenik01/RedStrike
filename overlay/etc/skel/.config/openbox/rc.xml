@@ -4,7 +4,7 @@
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse><focusLast>yes</focusLast><underMouse>no</underMouse><focusDelay>200</focusDelay><raiseOnFocus>no</raiseOnFocus></focus>
   <placement><policy>Smart</policy><center>yes</center><monitor>Primary</monitor><primaryMonitor>1</primaryMonitor></placement>
   <theme>
-    <name>nullsec</name><titleLayout>LIMC</titleLayout><keepBorder>yes</keepBorder><animateIconify>no</animateIconify>
+    <name>redstrike</name><titleLayout>LIMC</titleLayout><keepBorder>yes</keepBorder><animateIconify>no</animateIconify>
     <font place="ActiveWindow"><name>JetBrains Mono</name><size>9</size><weight>Bold</weight><slant>Normal</slant></font>
     <font place="InactiveWindow"><name>JetBrains Mono</name><size>9</size><weight>Normal</weight><slant>Normal</slant></font>
     <font place="MenuHeader"><name>JetBrains Mono</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
@@ -15,21 +15,21 @@
   <desktops><number>5</number><firstdesk>1</firstdesk><names><name>recon</name><name>web</name><name>exploit</name><name>post</name><name>notes</name></names><popupTime>600</popupTime></desktops>
   <keyboard>
     <chainQuitKey>C-g</chainQuitKey>
-    <keybind key="A-Return"><action name="Execute"><command>ns-term</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="W-Return"><action name="Execute"><command>ns-term</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="C-A-t"><action name="Execute"><command>ns-term</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-Return"><action name="Execute"><command>rs-term</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="W-Return"><action name="Execute"><command>rs-term</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="C-A-t"><action name="Execute"><command>rs-term</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="F12"><action name="Execute"><command>xfce4-terminal --drop-down</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="A-space"><action name="Execute"><command>ns-start</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="W-space"><action name="Execute"><command>ns-start</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-space"><action name="Execute"><command>rs-start</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="W-space"><action name="Execute"><command>rs-start</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-e"><action name="Execute"><command>thunar</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-d"><action name="Execute"><command>rofi -show run</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="W-d"><action name="Execute"><command>rofi -show run</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="A-t"><action name="Execute"><command>ns-menu</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="W-t"><action name="Execute"><command>ns-menu</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="A-n"><action name="Execute"><command>ns-net</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="A-S-t"><action name="Execute"><command>ns-theme</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="A-b"><action name="Execute"><command>ns-browser</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
-    <keybind key="A-S-e"><action name="Execute"><command>ns-power</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-t"><action name="Execute"><command>rs-menu</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="W-t"><action name="Execute"><command>rs-menu</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-n"><action name="Execute"><command>rs-net</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-S-t"><action name="Execute"><command>rs-theme</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-b"><action name="Execute"><command>rs-browser</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-S-e"><action name="Execute"><command>rs-power</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-S-x"><action name="Execute"><command>i3lock -c 0a0a0a</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-S-q"><action name="Close"/></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>
