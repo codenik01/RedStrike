@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+unset DESKTOP_STARTUP_ID
+# rs : the RedStrike command. Tools and package manager in one place.
+#   rs                      browse and run security tools (fuzzy search)
+#   rs install <tool>       install a tool, a profile (recon, web, ...) or apt:<package>     (= rs pack install)
+#   rs remove <pkg>         remove a package                                                  (= rs pack remove)
+#   rs search <term>        search the RedStrike tool list and the Ubuntu archive
+#   rs list | profiles | info <name> | update
+#   rs upgrade              update the whole system (apt update + full-upgrade)
+#   rs mode [tiling|floating|toggle]   rs theme [red|blue|green|mono]   rs wallpaper   rs dpi   rs lab   rs sandbox ...
+#   every rs-<name> program is also reachable as `rs <name>`
+BIN=/usr/local/bin
+help() {
+cat <<'H'
+RedStrike  -  usage: rs [command] [args]
+
+  tools            browse and run security tools (just: rs)
+  install <name>   install a tool, a profile or apt:<package>   (add)
+  remove <pkg>     remove a package                             (rm)
+  search <term>    search the tool list and the Ubuntu archive
+  list | profiles  what can be installed
+  info <name>      details, and whether it is installed
+  update           refresh the tool/package index (needs internet)
+  upgrade          update the whole system (apt update + full-upgrade)
+
+  mode [tiling|floating|toggle]  switch desktop layout live, no logout
+  theme [red|blue|green|mono]    recolour the whole desktop
+  wallpaper [list|design:<name>] 8 designs in 4K, follow the theme colour
+  dpi [auto|96|110|144|192]      text and panel scale for your screen
+  fx | transparency              window effects
+  secure | security              Security Center (CLI | GUI)
+  sandbox <cmd> | lab | net | offline | diag | version
+
+Any rs-<name> program also works as: rs <name>
+H
+}
+sub=${1:-tools}; [ $# -gt 0 ] && shift
+case "$sub" in
+  tools|"") exec "$BIN/rs-tools" "$@";;
+  help|-h|--help) help;;
+  version|-v|--version) echo "RedStrike 1.0"; lsb_release -ds 2>/dev/null | sed 's/^/base: /'; uname -r | sed 's/^/kernel: /';;
+  install|add|remove|rm|search|info|list|profiles|update) exec "$BIN/rs-pack" "$sub" "$@";;
+  pack) exec "$BIN/rs-pack" "$@";;
+  upgrade)
+    S=; [ "$(id -u)" -ne 0 ] && S=sudo
+    $S apt-get update && $S apt-get full-upgrade;;
+  *) if [ -x "$BIN/rs-$sub" ]; then exec "$BIN/rs-$sub" "$@"; fi
+     echo "rs: unknown command '$sub'" >&2
+     c=$(ls "$BIN" | sed -n 's/^rs-//p' | grep -i -- "$sub" | head -5 | tr '\n' ' ')
+     [ -n "$c" ] && echo "did you mean: $c" >&2
+     echo "try: rs help" >&2; exit 1;;
+esac

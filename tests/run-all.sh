@@ -10,7 +10,7 @@ NEW_PY="rs-secure"                                             # python syntax e
 for f in overlay/usr/local/bin/*; do
   l=$(head -1 "$f")
   if [[ $l =~ ^#!.*python ]]; then if ! python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$f" 2>/dev/null; then
-      case " $NEW_PY " in *" $(basename "$f") "*) echo "python syntax error: $f"; fail=1;; *) echo "WARN (pre-existing, not changed by 2.0): $f has a python syntax error";; esac; fi
+      echo "python syntax error: $f"; fail=1; fi
   elif [[ $l =~ ^#!.*(bash|/sh)$ ]]; then bash -n "$f" || { echo "bash syntax: $f"; fail=1; }; fi
 done
 bash -n build-iso.sh || fail=1
@@ -31,5 +31,7 @@ step "installer: real Calamares starts on the config (headless)"; bash tests/cal
 step "package list (regression: comments were parsed as package names)"; bash tests/packages_test.sh | grep -E "FAIL|SKIP|WARN|PACKAGES"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 step "UI: themes, wallpapers, transparency, boot menu, login screen, versions"; python3 -B tests/ui_test.py | grep -E "FAIL|SKIP|RESULT"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 step "boot menu really renders (QEMU, BIOS + UEFI)"; bash tests/grub_render.sh | grep -E "FAIL|SKIP|GRUBRENDER"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+step "desktop: rs command, session switch, wallpapers, panel"; python3 -B tests/desktop_test.py | grep -E "FAIL|SKIP|RESULT"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+step "session switch for real (Xvfb + i3 + Openbox)"; bash tests/session_test.sh | grep -E "FAIL|SKIP|SESSION"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 step "sandbox + lab + pack tests"; bash tests/sandbox.sh | grep -E "FAIL|SKIP|SANDBOX"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 echo; [ $fail -eq 0 ] && echo "ALL TEST GROUPS PASSED" || echo "SOME TESTS FAILED"; exit $fail

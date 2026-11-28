@@ -5,12 +5,12 @@
   <placement><policy>Smart</policy><center>yes</center><monitor>Primary</monitor><primaryMonitor>1</primaryMonitor></placement>
   <theme>
     <name>redstrike</name><titleLayout>LIMC</titleLayout><keepBorder>yes</keepBorder><animateIconify>no</animateIconify>
-    <font place="ActiveWindow"><name>JetBrains Mono</name><size>9</size><weight>Bold</weight><slant>Normal</slant></font>
-    <font place="InactiveWindow"><name>JetBrains Mono</name><size>9</size><weight>Normal</weight><slant>Normal</slant></font>
-    <font place="MenuHeader"><name>JetBrains Mono</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
-    <font place="MenuItem"><name>JetBrains Mono</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font>
-    <font place="ActiveOnScreenDisplay"><name>JetBrains Mono</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
-    <font place="InactiveOnScreenDisplay"><name>JetBrains Mono</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font>
+    <font place="ActiveWindow"><name>Inter</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font>
+    <font place="InactiveWindow"><name>Inter</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font>
+    <font place="MenuHeader"><name>Inter</name><size>11</size><weight>Bold</weight><slant>Normal</slant></font>
+    <font place="MenuItem"><name>Inter</name><size>11</size><weight>Normal</weight><slant>Normal</slant></font>
+    <font place="ActiveOnScreenDisplay"><name>Inter</name><size>11</size><weight>Bold</weight><slant>Normal</slant></font>
+    <font place="InactiveOnScreenDisplay"><name>Inter</name><size>11</size><weight>Normal</weight><slant>Normal</slant></font>
   </theme>
   <desktops><number>5</number><firstdesk>1</firstdesk><names><name>recon</name><name>web</name><name>exploit</name><name>post</name><name>notes</name></names><popupTime>600</popupTime></desktops>
   <keyboard>
@@ -28,6 +28,8 @@
     <keybind key="W-t"><action name="Execute"><command>rs-menu</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-n"><action name="Execute"><command>rs-net</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-S-t"><action name="Execute"><command>rs-theme</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="A-S-m"><action name="Execute"><command>rs-mode toggle</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
+    <keybind key="W-S-m"><action name="Execute"><command>rs-mode toggle</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-b"><action name="Execute"><command>rs-browser</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-S-e"><action name="Execute"><command>rs-power</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>
     <keybind key="A-S-x"><action name="Execute"><command>i3lock -c 0a0a0a</command><startupnotify><enabled>no</enabled></startupnotify></action></keybind>

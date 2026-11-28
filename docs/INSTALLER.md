@@ -25,7 +25,6 @@ Your new account starts from `/etc/skel`, exactly like the live user did.
 | Step | Why |
 |---|---|
 | remove `autologin-user=rs` from the lightdm config | the installed system has no user `rs`; your own auto-login choice is applied by the installer |
-| grant `rs-session` passwordless sudo to group `sudo` instead of user `rs` | the desktop-mode switcher (`rs-mode`) runs `sudo rs-session` from the GUI; it would otherwise hit an unanswerable password prompt for any other user name |
 | make sure `/boot/vmlinuz-<version>` exists | GRUB looks for that name |
 | delete `/var/lib/redstrike`, `/var/log/redstrike` | the new system starts with a clean security state and log, not the live session's history |
 

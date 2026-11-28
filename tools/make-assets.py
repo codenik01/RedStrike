@@ -29,7 +29,7 @@ def wallpapers():
     out = {"red": src, "blue": hue_variant(src, "4c8dff"), "green": hue_variant(src, "3ecf8e"),
            "mono": ImageEnhance.Contrast(src.convert("L")).enhance(1.12).convert("RGB")}
     for k, im in out.items():
-        im.save(os.path.join(BG, k + ".jpg"), quality=90, optimize=True, progressive=True)
+        im.save(os.path.join(BG, "crimson-" + k + ".jpg"), quality=90, optimize=True, progressive=True)
 
 
 def glow_background(w, h, with_logo=True):

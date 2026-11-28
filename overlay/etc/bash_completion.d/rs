@@ -1,0 +1,14 @@
+# bash completion for the RedStrike `rs` command
+_rs() {
+  local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]} subs
+  subs="tools install add remove rm search info list profiles update upgrade pack mode theme wallpaper dpi fx transparency secure security sandbox lab net offline diag settings version help"
+  if [ "$COMP_CWORD" -eq 1 ]; then COMPREPLY=( $(compgen -W "$subs" -- "$cur") ); return; fi
+  case "${COMP_WORDS[1]}" in
+    mode) COMPREPLY=( $(compgen -W "tiling floating toggle" -- "$cur") );;
+    theme) COMPREPLY=( $(compgen -W "red blue green mono" -- "$cur") );;
+    dpi) COMPREPLY=( $(compgen -W "auto 96 110 120 144 192" -- "$cur") );;
+    wallpaper) COMPREPLY=( $(compgen -W "list pick default plain $(rs-wallpaper list 2>/dev/null)" -- "$cur") );;
+    install|add|info) COMPREPLY=( $(compgen -W "$(cut -f2 /usr/share/redstrike/tools.tsv 2>/dev/null) $(cut -f1 /usr/share/redstrike/packs.tsv 2>/dev/null | sort -u) all" -- "$cur") );;
+  esac
+}
+complete -F _rs rs

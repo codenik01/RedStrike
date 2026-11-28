@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 unset DESKTOP_STARTUP_ID
 # rs-wallpaper [pick|restore|default|plain|<image file>]
-# The default wallpaper follows the theme: red (default), blue, green, mono (black & white).
+# Every RedStrike design follows the theme colour: red (default), blue, green, mono (black & white). 4K, 8 designs + the classic art.
+#   rs-wallpaper design:<eclipse|grid|topo|strike|hex|nebula|waves|minimal|crimson>   or   rs-wallpaper list
 C=~/.config/redstrike; mkdir -p "$C"
 BGD=/usr/share/backgrounds/redstrike
+DESIGNS="eclipse grid topo strike hex nebula waves minimal crimson"
+colname() {
+  case "$(cat "$C/accent" 2>/dev/null || echo e5484d)" in 4c8dff) echo blue;; 3ecf8e) echo green;; e0e0e0) echo mono;; *) echo red;; esac
+}
 default_img() {
   case "$(cat "$C/accent" 2>/dev/null || echo e5484d)" in
     4c8dff) echo "$BGD/blue.jpg";; 3ecf8e) echo "$BGD/green.jpg";; e0e0e0) echo "$BGD/mono.jpg";; *) echo "$BGD/red.jpg";;
@@ -23,6 +28,7 @@ apply() {
   case "$1" in
     default) img=$(default_img);;
     red|blue|green|mono) img="$BGD/$1.jpg";;
+    design:*) img="$BGD/${1#design:}-$(colname).jpg";;
     plain) plain; img="$C/plain.png";;
     *) img=$1;;
   esac
@@ -30,11 +36,12 @@ apply() {
   feh --bg-fill "$img" 2>/dev/null || xsetroot -solid "#0a0a0a"
 }
 a=${1:-pick}
+[ "$a" = list ] && { for d in $DESIGNS; do echo "design:$d"; done; exit 0; }
 if [ "$a" = pick ]; then
-  list=$( { echo "RedStrike (default for this theme)"; echo "RedStrike red"; echo "RedStrike blue"; echo "RedStrike green"; echo "RedStrike black & white"; echo "plain black + accent line"
+  list=$( { echo "RedStrike (default for this theme)"; for d in $DESIGNS; do [ "$d" = crimson ] && echo "RedStrike: crimson (classic)" || echo "RedStrike: $d"; done; echo "plain black + accent line"
             find ~/Pictures ~/Downloads ~/Desktop -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null; } )
   c=$(printf '%s\n' "$list" | rofi -dmenu -i -p wallpaper) || exit 0
-  case "$c" in "RedStrike (default"*) a=default;; "RedStrike red") a=red;; "RedStrike blue") a=blue;; "RedStrike green") a=green;; "RedStrike black"*) a=mono;; "plain black"*) a=plain;; *) a=$c;; esac
+  case "$c" in "RedStrike (default"*) a=default;; "RedStrike: "*) a=${c#RedStrike: }; a=design:${a%% *};; "plain black"*) a=plain;; *) a=$c;; esac
   echo "$a" > "$C/wallpaper"
 elif [ "$a" = restore ]; then
   a=$(cat "$C/wallpaper" 2>/dev/null || echo default)

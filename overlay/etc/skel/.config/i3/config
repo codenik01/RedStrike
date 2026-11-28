@@ -1,7 +1,7 @@
 # RedStrike tiling session (i3) - Hyprland-style: gaps, accent borders, auto-dwindle, dropdown terminal
 set $mod Mod4
 set $alt Mod1
-font pango:JetBrains Mono 10
+font pango:Inter SemiBold 11
 default_border pixel 3
 default_floating_border pixel 3
 gaps inner 8
@@ -63,6 +63,8 @@ bindsym $mod+Shift+s exec --no-startup-id xfce4-screenshooter -r
 bindsym $mod+minus scratchpad show
 bindsym $mod+Shift+minus move scratchpad
 bindsym $mod+Shift+t exec --no-startup-id rs-theme
+bindsym $mod+Shift+m exec --no-startup-id rs-mode toggle
+bindsym $alt+Shift+m exec --no-startup-id rs-mode toggle
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+r restart
 bindsym $mod+Tab workspace next

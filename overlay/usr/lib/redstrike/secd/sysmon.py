@@ -295,7 +295,7 @@ def updates_status():
 
 # ---- critical configuration monitor ----------------------------------------------------------
 WATCH = ["/etc/nftables.conf", "/etc/sudoers", "/etc/passwd", "/etc/group", "/etc/shadow", "/etc/hosts",
-         "/usr/local/bin/rs-session", "/etc/lightdm/lightdm.conf.d/99-redstrike.conf"]
+         "/usr/local/bin/rs-xsession", "/etc/lightdm/lightdm.conf.d/99-redstrike.conf"]
 WATCH_GLOBS = ["/etc/sudoers.d/*", "/etc/sysctl.d/*", "/etc/NetworkManager/conf.d/*", "/etc/pam.d/*", "/etc/apt/sources.list.d/*",
                "/etc/redstrike/*", "/etc/redstrike/profiles.d/*", "/usr/share/redstrike/profiles/*"]
 

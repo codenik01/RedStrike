@@ -4,6 +4,15 @@ Black, minimal security OS on Ubuntu 24.04 (Ubuntu's own kernel). amd64 + arm64.
 ## Try it, then install it
 Boot the ISO: **RedStrike (Live Mode)** to try it, or **Install RedStrike** to go straight to the installer. In the live session the user is `rs` (no password, passwordless sudo). To install to disk: start menu > **Install RedStrike**. Installation is fully offline (UEFI and BIOS); you create your own account and the installed system boots to a themed GRUB menu and login screen. Details, and what to test: `docs/INSTALLER.md`.
 
+## The `rs` command (tools + package manager)
+`rs` opens the fuzzy tool browser. `rs install <tool|profile|apt:pkg>`, `rs remove <pkg>`, `rs search <term>`, `rs info <name>`, `rs list`, `rs update`, `rs upgrade` (whole system). Every `rs-<name>` program is also `rs <name>` (`rs theme`, `rs mode`, `rs wallpaper`, `rs dpi`, `rs lab`, `rs sandbox`, ...). Tab completion in bash and zsh. Run `rs help`.
+
+## Tiling <-> floating, live
+`rs mode floating|tiling|toggle` or **Super+Shift+M** (Alt+Shift+M): switches between i3 (tiling) and Openbox (floating, title bars) **without logging out**; open windows stay open. LightDM always starts the one RedStrike session (`rs-xsession`) and `~/.config/redstrike/mode` decides the layout. If a window manager keeps crashing the session falls back to the other one instead of leaving a dead screen. Per-window floating inside i3 is still Super+V.
+
+## Look
+Panel is 40px at 96 dpi (scaled automatically: `rs dpi auto` at every login, or `rs dpi 144` for a Retina screen), Inter + JetBrains Mono, Papirus icons, grayscale text anti-aliasing (stays sharp when the VM display is scaled). 8 wallpaper designs in 4K, each in all four theme colours: eclipse, grid, topo, strike, hex, nebula, waves, minimal (+ the classic crimson art). `rs wallpaper` to pick; they follow `rs theme`. Regenerate them with `python3 tools/make-wallpapers.py`.
+
 ## Panel (top)
 [RedStrike logo] = start menu (apps, settings, power) | [term] | [net] | [tools] | [sec] live security status | workspaces + windows | tray | clock. Right-click the logo = power menu.
 

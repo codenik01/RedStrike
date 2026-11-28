@@ -85,8 +85,7 @@ ok(usr["sudoersGroup"] == "sudo" and usr["setRootPassword"] is False, "admin via
 # 7. the pre-bootloader shell steps, executed for real against a fake target
 sp = load(CAL + "/modules/shellprocess_prepare.conf")
 T = tempfile.mkdtemp(); R = T + "/target"; CD = T + "/cdrom/casper"
-os.makedirs(R + "/etc/lightdm/lightdm.conf.d"); os.makedirs(R + "/boot"); os.makedirs(CD); os.makedirs(R + "/var/lib/redstrike"); os.makedirs(R + "/var/log/redstrike"); os.makedirs(R + "/etc/sudoers.d")
-shutil.copy(os.path.join(OVL, "etc/sudoers.d/90-redstrike-session"), R + "/etc/sudoers.d/"); os.chmod(R + "/etc/sudoers.d/90-redstrike-session", 0o440)
+os.makedirs(R + "/etc/lightdm/lightdm.conf.d"); os.makedirs(R + "/boot"); os.makedirs(CD); os.makedirs(R + "/var/lib/redstrike"); os.makedirs(R + "/var/log/redstrike")
 shutil.copy(os.path.join(OVL, "etc/lightdm/lightdm.conf.d/99-redstrike.conf"), R + "/etc/lightdm/lightdm.conf.d/")
 orig = open(R + "/etc/lightdm/lightdm.conf.d/99-redstrike.conf").read()
 open(CD + "/vmlinuz", "w").write("KERNEL"); open(R + "/var/lib/redstrike/state.json", "w").write("{live}")
@@ -103,12 +102,8 @@ open(R + "/boot/vmlinuz-6.8.0-test", "w").write("EXISTING")
 subprocess.run(["sh", "-c", sp["script"][1]["command"].replace("${ROOT}", R).replace("/cdrom/casper", CD).replace("$(uname -r)", "6.8.0-test")])
 ok(open(R + "/boot/vmlinuz-6.8.0-test").read() == "EXISTING", "an existing kernel is never overwritten")
 ok(not os.path.exists(R + "/var/lib/redstrike") and not os.path.exists(R + "/var/log/redstrike"), "live-session security state/log are not carried to the new system")
-ok("%sudo ALL=(ALL) NOPASSWD: /usr/local/bin/rs-session" in open(R + "/etc/sudoers.d/90-redstrike-session").read(), "desktop-mode sudo rule now applies to group sudo, not the live user 'rs'")
-if shutil.which("visudo"):
-    r = subprocess.run(["visudo", "-cf", R + "/etc/sudoers.d/90-redstrike-session"], capture_output=True, text=True)
-    ok(r.returncode == 0, "…and the resulting sudoers file is syntactically valid (visudo -c)")
-    ok(oct(os.stat(R + "/etc/sudoers.d/90-redstrike-session").st_mode & 0o777) in ("0o440", "0o644", "0o640", "0o600"), "…permissions preserved")
-else: skipped.append("visudo syntax check (sudo not installed)")
+ok("autologin-session=redstrike" in orig and "user-session=redstrike" in orig, "lightdm always starts the one RedStrike session (tiling/floating is chosen inside it, no sudo rule or login-manager state involved)")
+ok(not os.path.exists(os.path.join(OVL, "etc/sudoers.d/90-redstrike-session")) and not os.path.exists(os.path.join(OVL, "usr/local/bin/rs-session")), "the old sudo-based session switcher is gone")
 shutil.rmtree(T)
 
 # 8. branding

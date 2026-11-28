@@ -104,7 +104,6 @@ systemctl set-default graphical.target
 for s in bluetooth cups cups-browsed avahi-daemon ModemManager apport snapd; do systemctl disable $s 2>/dev/null || true; systemctl mask $s 2>/dev/null || true; done
 sed -i 's/^NAME=.*/NAME="RedStrike"/' /etc/os-release
 sed -i 's/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION="RedStrike"/' /etc/lsb-release 2>/dev/null || true
-chmod 440 /etc/sudoers.d/90-redstrike-session 2>/dev/null || true
 chmod +x /usr/local/bin/rs*
 install -d /etc/skel/.config/neofetch
 TERM=xterm neofetch --print_config > /etc/skel/.config/neofetch/config.conf 2>/dev/null || true
