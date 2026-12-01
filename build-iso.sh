@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# NullOS ISO builder.  usage: sudo bash build-iso.sh [amd64|arm64]   (native arch only)
-# Needs root, ~14GB free disk, internet. Output: ./out/nullos-<arch>.iso
+# RedStrike ISO builder.  usage: sudo bash build-iso.sh [amd64|arm64]   (native arch only)
+# Needs root, ~14GB free disk, internet. Output: ./out/redstrike-<arch>.iso
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "run as root (sudo)"; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -74,7 +74,7 @@ wget -qO /etc/apt/keyrings/packages.mozilla.org.asc https://packages.mozilla.org
 echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" > /etc/apt/sources.list.d/mozilla.list
 printf "Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n" > /etc/apt/preferences.d/mozilla
 apt-get update -qq
-apt-get install -y --no-install-recommends firefox' || echo "WARN: firefox not installed (run: ns-pack add firefox after boot)"
+apt-get install -y --no-install-recommends firefox' || echo "WARN: firefox not installed (run: rs-pack add firefox after boot)"
 for p in linux-firmware-nvidia-graphics linux-firmware-mellanox-spectrum linux-firmware-marvell-prestera linux-firmware-qualcomm-misc linux-firmware-qualcomm-graphics linux-firmware-netronome linux-firmware-qlogic; do
   chroot "$R" dpkg --purge --force-depends "$p" >/dev/null 2>&1 || true
 done
@@ -82,35 +82,34 @@ chroot "$R" /bin/bash -c 'export DEBIAN_FRONTEND=noninteractive; apt-get purge -
 
 echo "== 3/6 overlay + finalize"
 cp -a "$HERE/overlay/." "$R/"
-chmod +x "$R"/usr/local/bin/ns* 2>/dev/null || true
+chmod +x "$R"/usr/local/bin/rs* 2>/dev/null || true
 cat > "$R/fin.sh" <<'FIN'
 #!/bin/bash
 set -e
 export DEBIAN_FRONTEND=noninteractive
-echo nullos > /etc/hostname; sed -i 's/127.0.1.1.*/127.0.1.1 nullos/' /etc/hosts 2>/dev/null || true
+echo redstrike > /etc/hostname; sed -i 's/127.0.1.1.*/127.0.1.1 redstrike/' /etc/hosts 2>/dev/null || true
 locale-gen en_US.UTF-8 >/dev/null; update-locale LANG=en_US.UTF-8
 # NOTE: a regular file, never a symlink to the binary (that overwrote lightdm once)
 rm -f /etc/X11/default-display-manager; echo /usr/sbin/lightdm > /etc/X11/default-display-manager
-systemctl enable lightdm NetworkManager nftables nullos-groups >/dev/null 2>&1 || true
-# wallpapers: only NullOS artwork is shipped (the picker lists /usr/share/backgrounds/nullos and the user's own folders)
-find /usr/share/backgrounds -mindepth 1 -maxdepth 1 ! -name nullos -exec rm -rf {} + 2>/dev/null || true
+systemctl enable lightdm NetworkManager nftables redstrike-groups >/dev/null 2>&1 || true
+# wallpapers: only RedStrike artwork is shipped (the picker lists /usr/share/backgrounds/redstrike and the user's own folders)
+find /usr/share/backgrounds -mindepth 1 -maxdepth 1 ! -name redstrike -exec rm -rf {} + 2>/dev/null || true
 rm -rf /usr/share/gnome-background-properties /usr/share/xfce4/backdrops /usr/share/wallpapers 2>/dev/null || true
-# NullOS Security Center: enable the service and refuse to build an image where it cannot work
-chmod +x /usr/lib/nullos/nullos-secd
-python3 -m compileall -q /usr/lib/nullos || { echo "FATAL: nullos-secd does not compile"; exit 1; }
-/usr/lib/nullos/nullos-secd --selftest || { echo "FATAL: nullos-secd selftest failed"; exit 1; }
-systemctl enable nullos-secd >/dev/null 2>&1 || { echo "FATAL: cannot enable nullos-secd"; exit 1; }
+# RedStrike Security Center: enable the service and refuse to build an image where it cannot work
+chmod +x /usr/lib/redstrike/redstrike-secd
+python3 -m compileall -q /usr/lib/redstrike || { echo "FATAL: redstrike-secd does not compile"; exit 1; }
+/usr/lib/redstrike/redstrike-secd --selftest || { echo "FATAL: redstrike-secd selftest failed"; exit 1; }
+systemctl enable redstrike-secd >/dev/null 2>&1 || { echo "FATAL: cannot enable redstrike-secd"; exit 1; }
 systemctl set-default graphical.target
 for s in bluetooth cups cups-browsed avahi-daemon ModemManager apport snapd; do systemctl disable $s 2>/dev/null || true; systemctl mask $s 2>/dev/null || true; done
-sed -i 's/^NAME=.*/NAME="NullOS"/' /etc/os-release
-sed -i 's/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION="NullOS"/' /etc/lsb-release 2>/dev/null || true
-chmod 440 /etc/sudoers.d/90-nullos-session 2>/dev/null || true
-chmod +x /usr/local/bin/ns*
+sed -i 's/^NAME=.*/NAME="RedStrike"/' /etc/os-release
+sed -i 's/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION="RedStrike"/' /etc/lsb-release 2>/dev/null || true
+chmod +x /usr/local/bin/rs*
 install -d /etc/skel/.config/neofetch
 TERM=xterm neofetch --print_config > /etc/skel/.config/neofetch/config.conf 2>/dev/null || true
-HOME=/etc/skel /usr/local/bin/ns-logo e5484d || true
+HOME=/etc/skel /usr/local/bin/rs-logo e5484d || true
 mkdir -p /var/lib/apt/lists/partial
-/usr/local/bin/ns-genmenu /etc/skel/.config/openbox/menu.xml
+/usr/local/bin/rs-genmenu /etc/skel/.config/openbox/menu.xml
 # plymouth (boot/shutdown splash) can stall shutdown in VMs. casper AND lightdm depend on it, so it must stay
 # installed (purging it removes both). Switch its services off instead.
 for u in plymouth-start plymouth-quit plymouth-quit-wait plymouth-read-write plymouth-switch-root plymouth-reboot plymouth-poweroff plymouth-halt plymouth-kexec; do
@@ -120,8 +119,8 @@ for p in casper lightdm lightdm-gtk-greeter i3-wm openbox dbus-user-session; do
   dpkg -s $p 2>/dev/null | grep -q 'Status: install ok installed' || { echo "FATAL: $p is not installed"; exit 1; }
 done
 chmod -x /etc/update-motd.d/* 2>/dev/null || true
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="NullOS 1.0"/; s/^VERSION=.*/VERSION="1.0"/' /etc/os-release
-echo "NullOS 1.0" > /etc/nullos-release
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="RedStrike 1.0"/; s/^VERSION=.*/VERSION="1.0"/' /etc/os-release
+echo "RedStrike 1.0" > /etc/redstrike-release
 update-initramfs -u -k all
 rm -f /usr/sbin/policy-rc.d /pkgs.txt /fin.sh
 apt-get clean; rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /usr/share/doc/* /usr/share/info/* /tmp/* /root/.cache /var/log/apt/* 2>/dev/null || true
@@ -142,24 +141,24 @@ INSTALLER=1; for b in calamares unsquashfs grub-install efibootmgr parted sgdisk
 [ -f "$R/etc/calamares/settings.conf" ] || { echo "WARN: /etc/calamares/settings.conf missing"; INSTALLER=0; }
 echo "installer: $([ $INSTALLER = 1 ] && echo ready || echo NOT READY)"
 # look & boot assets: a missing wallpaper/login theme/GRUB theme should fail the build, not your first boot
-for a in usr/share/backgrounds/nullos/red.jpg usr/share/backgrounds/nullos/blue.jpg usr/share/backgrounds/nullos/green.jpg usr/share/backgrounds/nullos/mono.jpg \
-         usr/share/themes/NullOS-Login/gtk-3.0/gtk.css usr/share/nullos/grub-theme/theme.txt usr/share/nullos/grub-theme/jbmono-16.pf2 usr/local/bin/ns-transparency; do
+for a in usr/share/backgrounds/redstrike/red.jpg usr/share/backgrounds/redstrike/blue.jpg usr/share/backgrounds/redstrike/green.jpg usr/share/backgrounds/redstrike/mono.jpg \
+         usr/share/themes/RedStrike-Login/gtk-3.0/gtk.css usr/share/redstrike/grub-theme/theme.txt usr/share/redstrike/grub-theme/jbmono-16.pf2 usr/local/bin/rs-transparency; do
   [ -e "$R/$a" ] || { echo "FATAL: missing $a"; exit 1; }
 done
-[ -x "$R/usr/lib/nullos/nullos-secd" ] && [ -f "$R/etc/systemd/system/nullos-secd.service" ] && [ -f "$R/usr/share/nullos/profiles/restricted-network.json" ] \
+[ -x "$R/usr/lib/redstrike/redstrike-secd" ] && [ -f "$R/etc/systemd/system/redstrike-secd.service" ] && [ -f "$R/usr/share/redstrike/profiles/restricted-network.json" ] \
   || { echo "FATAL: Security Center files missing from the image"; exit 1; }
 cleanup
 # measured AFTER cleanup: while /proc,/sys,/dev are still bind-mounted in the chroot, du walks the live host /proc and fails.
 # Release metadata must never be able to fail the build, so every step here is best-effort.
 mkdir -p "$OUT"
 INSTALLED_BYTES=$(du -sb --one-file-system "$R" 2>/dev/null | cut -f1 || true); INSTALLED_BYTES=${INSTALLED_BYTES:-0}
-dpkg-query --admindir="$R/var/lib/dpkg" -W -f='${Package}\t${Version}\n' 2>/dev/null | sort > "$OUT/nullos-$ARCH.packages.txt" || : > "$OUT/nullos-$ARCH.packages.txt"
+dpkg-query --admindir="$R/var/lib/dpkg" -W -f='${Package}\t${Version}\n' 2>/dev/null | sort > "$OUT/redstrike-$ARCH.packages.txt" || : > "$OUT/redstrike-$ARCH.packages.txt"
 
 echo "== 5/6 compress"
 mksquashfs "$R" "$ISO/casper/filesystem.squashfs" -comp zstd -Xcompression-level 10 -b 256K -noappend -e boot/initrd.img.old boot/vmlinuz.old
-echo "NullOS live" > "$ISO/.disk/info"
+echo "RedStrike live" > "$ISO/.disk/info"
 cp "$HERE/grub-bg.jpg" "$ISO/boot/grub/bg.jpg" 2>/dev/null || true
-mkdir -p "$ISO/boot/grub/themes"; cp -r "$HERE/overlay/usr/share/nullos/grub-theme" "$ISO/boot/grub/themes/nullos"
+mkdir -p "$ISO/boot/grub/themes"; cp -r "$HERE/overlay/usr/share/redstrike/grub-theme" "$ISO/boot/grub/themes/redstrike"
 cat > "$ISO/boot/grub/grub.cfg" <<'EOF'
 set default=0
 set timeout=5
@@ -168,57 +167,57 @@ insmod gfxterm
 insmod jpeg
 insmod png
 set gfxmode=auto
-loadfont /boot/grub/themes/nullos/jbmono-14.pf2
-loadfont /boot/grub/themes/nullos/jbmono-16.pf2
+loadfont /boot/grub/themes/redstrike/jbmono-14.pf2
+loadfont /boot/grub/themes/redstrike/jbmono-16.pf2
 terminal_output gfxterm
 insmod gfxmenu
 # if the theme cannot load, GRUB falls back to the plain colours below and the menu still works
 background_image /boot/grub/bg.jpg
 set menu_color_normal=light-gray/black
 set menu_color_highlight=black/light-red
-set theme=/boot/grub/themes/nullos/theme.txt
+set theme=/boot/grub/themes/redstrike/theme.txt
 
-menuentry "NullOS (Live Mode)" {
+menuentry "RedStrike (Live Mode)" {
     linux /casper/vmlinuz boot=casper quiet loglevel=3 plymouth.enable=0 noprompt ---
     initrd /casper/initrd
 }
-menuentry "Install NullOS" {
-    linux /casper/vmlinuz boot=casper quiet loglevel=3 plymouth.enable=0 noprompt nullos.install ---
+menuentry "Install RedStrike" {
+    linux /casper/vmlinuz boot=casper quiet loglevel=3 plymouth.enable=0 noprompt redstrike.install ---
     initrd /casper/initrd
 }
-menuentry "NullOS live (safe graphics)" {
+menuentry "RedStrike live (safe graphics)" {
     linux /casper/vmlinuz boot=casper nomodeset plymouth.enable=0 noprompt ---
     initrd /casper/initrd
 }
-menuentry "NullOS live (load into RAM)" {
+menuentry "RedStrike live (load into RAM)" {
     linux /casper/vmlinuz boot=casper toram quiet loglevel=3 plymouth.enable=0 noprompt ---
     initrd /casper/initrd
 }
 EOF
 
 echo "== 6/6 iso"
-grub-mkrescue -o "$OUT/nullos-$ARCH.iso" "$ISO" -- -volid NULLOS
-ls -lh "$OUT/nullos-$ARCH.iso"
+grub-mkrescue -o "$OUT/redstrike-$ARCH.iso" "$ISO" -- -volid REDSTRIKE
+ls -lh "$OUT/redstrike-$ARCH.iso"
 # release metadata: exact sizes are measured, never assumed (design target ~1.4 GB for the ISO)
-ISO_BYTES=$(stat -c %s "$OUT/nullos-$ARCH.iso"); SQ_BYTES=$(stat -c %s "$ISO/casper/filesystem.squashfs")
-( cd "$OUT" && sha256sum "nullos-$ARCH.iso" > "nullos-$ARCH.iso.sha256" )
+ISO_BYTES=$(stat -c %s "$OUT/redstrike-$ARCH.iso"); SQ_BYTES=$(stat -c %s "$ISO/casper/filesystem.squashfs")
+( cd "$OUT" && sha256sum "redstrike-$ARCH.iso" > "redstrike-$ARCH.iso.sha256" )
 INSTALLER=${INSTALLER:-0} ISO_BYTES=$ISO_BYTES SQ_BYTES=$SQ_BYTES INSTALLED_BYTES=$INSTALLED_BYTES ARCH=$ARCH OUT=$OUT HERE=$HERE python3 - <<'PY'
 import hashlib, json, os, subprocess, time
 out, arch = os.environ["OUT"], os.environ["ARCH"]
-iso = os.path.join(out, "nullos-%s.iso" % arch)
+iso = os.path.join(out, "redstrike-%s.iso" % arch)
 h = hashlib.sha256()
 with open(iso, "rb") as f:
     for c in iter(lambda: f.read(1 << 20), b""): h.update(c)
 try: commit = subprocess.check_output(["git", "-C", os.environ["HERE"], "rev-parse", "--short", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
 except Exception: commit = None
-pk = open(os.path.join(out, "nullos-%s.packages.txt" % arch)).read().count("\n")
+pk = open(os.path.join(out, "redstrike-%s.packages.txt" % arch)).read().count("\n")
 target = 1_400_000_000
-json.dump({"name": "NullOS", "version": "1.0", "arch": arch, "built_utc": time.strftime("%FT%TZ", time.gmtime()), "commit": commit,
+json.dump({"name": "RedStrike", "version": "1.0", "arch": arch, "built_utc": time.strftime("%FT%TZ", time.gmtime()), "commit": commit,
            "iso_bytes": int(os.environ["ISO_BYTES"]), "iso_sha256": h.hexdigest(), "squashfs_bytes": int(os.environ["SQ_BYTES"]),
            "installed_bytes_uncompressed": int(os.environ["INSTALLED_BYTES"]), "package_count": pk, "design_target_iso_bytes": target,
            "within_design_target": int(os.environ["ISO_BYTES"]) <= target, "graphical_installer": os.environ.get("INSTALLER") == "1",
            "offline": {"live_environment": "bundled applications work without internet", "offline_installation": "supported: the graphical installer copies the system from the ISO; no downloads",
-                       "offline_operation": "base system and bundled tools yes; ns-pack, updates and online services need internet"}},
-          open(os.path.join(out, "nullos-%s.release.json" % arch), "w"), indent=1)
-print("release metadata written: nullos-%s.release.json" % arch)
+                       "offline_operation": "base system and bundled tools yes; rs-pack, updates and online services need internet"}},
+          open(os.path.join(out, "redstrike-%s.release.json" % arch), "w"), indent=1)
+print("release metadata written: redstrike-%s.release.json" % arch)
 PY

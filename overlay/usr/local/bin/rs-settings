@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+unset DESKTOP_STARTUP_ID
+mode=$(cat ~/.config/redstrike/mode 2>/dev/null || echo tiling)
+c=$(printf '%s\n' "All settings" "Appearance (GTK theme, icons, fonts)" "Display / resolution" "Keyboard" "Mouse / touchpad" "Audio mixer" "Audio: test / unmute" "Power" "Wi-Fi / network" "Theme (red / blue / green / black & white)" "Wallpaper" "Text size (HiDPI)" "Transparency..." "Effects on/off" "Layout: switch tiling <-> floating" | rofi -dmenu -i -p settings) || exit 0
+case "$c" in
+  "All settings") exec xfce4-settings-manager;;
+  Appearance*) exec xfce4-appearance-settings;;
+  Display*) exec xfce4-display-settings;;
+  Keyboard) exec xfce4-keyboard-settings;;
+  Mouse*) exec xfce4-mouse-settings;;
+  "Audio mixer") exec pavucontrol;;
+  "Audio: test"*) exec rs-term rs-audio test;;
+  Power) exec xfce4-power-manager-settings;;
+  Wi-Fi*) exec rs-net;;
+  Theme*) exec rs-theme;;
+  Transparency*) exec rs-transparency;;
+  Wallpaper) exec rs-wallpaper pick;;
+  "Text size"*) s=$(printf '%s\n' 96 120 144 168 192 | rofi -dmenu -p "dpi") && rs-dpi "$s";;
+  Effects*) exec rs-fx toggle;;
+  Layout*) exec rs-mode;;
+esac

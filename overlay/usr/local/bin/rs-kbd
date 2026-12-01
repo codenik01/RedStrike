@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+unset DESKTOP_STARTUP_ID
+# rs-kbd <layout>   e.g. rs-kbd us | gb | de | fr | in
+setxkbmap "${1:-us}" && echo "layout: ${1:-us}"

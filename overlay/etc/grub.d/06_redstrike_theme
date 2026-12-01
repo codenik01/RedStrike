@@ -1,0 +1,24 @@
+#!/bin/sh
+# RedStrike boot menu theme. grub-mkconfig runs every script in /etc/grub.d (also on kernel updates).
+# The themed (graphical) menu is OPT-IN: add GRUB_REDSTRIKE_THEME=1 to /etc/default/grub and run update-grub. The default is the plain
+# text menu, because the graphical menu is a suspected cause of boot stalls on UEFI VMs (UTM/QEMU arm64).
+# When enabled, this script emits the theme unconditionally, so the menu is themed even where grub-mkconfig's own GRUB_THEME
+# path detection (which needs grub-probe) cannot resolve the path. Paths are relative to $root, the device GRUB booted from.
+[ "${GRUB_REDSTRIKE_THEME:-0}" = 1 ] || grep -qs '^GRUB_REDSTRIKE_THEME=1' /etc/default/grub || exit 0
+cat <<'THEME'
+# --- RedStrike theme ---
+set redstrike_dir=
+if [ -f /boot/grub/themes/redstrike/theme.txt ]; then
+  set redstrike_dir=/boot/grub/themes/redstrike
+elif [ -f /grub/themes/redstrike/theme.txt ]; then
+  set redstrike_dir=/grub/themes/redstrike
+fi
+if [ -n "${redstrike_dir}" ]; then
+  insmod png
+  insmod gfxmenu
+  loadfont ${redstrike_dir}/jbmono-14.pf2
+  loadfont ${redstrike_dir}/jbmono-16.pf2
+  set theme=${redstrike_dir}/theme.txt
+fi
+# --- end RedStrike theme ---
+THEME

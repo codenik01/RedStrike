@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# RedStrike session. LightDM always starts this one session; ~/.config/redstrike/mode decides which window manager runs:
+#   tiling   -> i3        floating -> Openbox (title bars, free windows)
+# `rs mode` rewrites that file and stops the running window manager, this loop then starts the other one inside the SAME
+# X session (open apps stay open). No LightDM/AccountsService/sudo involved, so the switch cannot depend on login-manager state.
+unset DESKTOP_STARTUP_ID
+D=$HOME/.config/redstrike; mkdir -p "$D"
+M=$D/mode; RUN=$D/.running; SW=$D/.switch
+export XDG_SESSION_DESKTOP=RedStrike
+want() { local m=; [ -r "$M" ] && m=$(tr -d '[:space:]' < "$M"); [ "$m" = floating ] && echo floating || echo tiling; }
+other() { [ "$1" = floating ] && echo tiling || echo floating; }
+rm -f "$SW"
+fails=0; forced=
+while :; do
+  mode=${forced:-$(want)}; forced=
+  echo "$mode" > "$RUN"
+  # programs that belong to one window manager only are restarted for the new one
+  pkill -u "$UID" -f 'python3 /usr/local/bin/rs-autotile' 2>/dev/null
+  pkill -u "$UID" -x tint2 2>/dev/null
+  # wait until the old panel is really gone: rs-autostart skips programs that are still running, so a panel that is
+  # merely shutting down would never be replaced
+  for _ in $(seq 1 30); do pgrep -u "$UID" -x tint2 >/dev/null || break; sleep 0.1; done
+  t0=$(date +%s)
+  if [ "$mode" = floating ]; then
+    export XDG_CURRENT_DESKTOP=Openbox DESKTOP_SESSION=openbox
+    ( sleep 1; rs-autostart ) >/dev/null 2>&1 &     # i3 starts it from its own config; Openbox has no such hook here
+    openbox; rc=$?
+  else
+    export XDG_CURRENT_DESKTOP=i3 DESKTOP_SESSION=i3
+    i3; rc=$?
+  fi
+  if [ -e "$SW" ]; then rm -f "$SW"; fails=0; continue; fi      # rs mode asked for the other window manager
+  [ "$rc" -eq 0 ] && [ $(( $(date +%s) - t0 )) -ge 2 ] && break  # normal exit = log out
+  [ $(( $(date +%s) - t0 )) -ge 60 ] && fails=0                # it ran fine for a minute: earlier crashes do not count
+  fails=$((fails + 1))                                         # crashed or died instantly
+  if [ "$fails" -ge 2 ]; then forced=$(other "$mode"); echo "$forced" > "$M"; fails=0   # never leave the user on a dead screen
+    notify-send "RedStrike" "$mode failed to start, switched to $forced" 2>/dev/null; fi
+  [ "$fails" -ge 3 ] && break
+  sleep 1
+done
+rm -f "$RUN"

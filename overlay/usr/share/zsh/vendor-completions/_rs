@@ -1,0 +1,10 @@
+#compdef rs
+local -a subs
+subs=(tools install add remove rm search info list profiles update upgrade pack mode theme wallpaper dpi fx transparency secure security sandbox lab net offline diag settings version help)
+if (( CURRENT == 2 )); then _describe 'command' subs; return; fi
+case $words[2] in
+  mode) _values 'layout' tiling floating toggle;;
+  theme) _values 'theme' red blue green mono;;
+  dpi) _values 'dpi' auto 96 110 120 144 192;;
+  install|add|info) _values 'tool' ${(f)"$(cut -f2 /usr/share/redstrike/tools.tsv 2>/dev/null; cut -f1 /usr/share/redstrike/packs.tsv 2>/dev/null | sort -u)"} all;;
+esac

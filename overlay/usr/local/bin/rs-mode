@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+unset DESKTOP_STARTUP_ID
+# rs-mode [tiling|floating|toggle] : switch the desktop layout live (no logout)
+D=$HOME/.config/redstrike; mkdir -p "$D"
+cur=$(cat "$D/.running" 2>/dev/null || cat "$D/mode" 2>/dev/null); [ "$cur" = floating ] || cur=tiling
+m=${1:-}
+[ -n "$m" ] || m=$(printf '%s\n' tiling floating | rofi -dmenu -i -p "layout (now: $cur)") || exit 0
+[ "$m" = toggle ] && { [ "$cur" = floating ] && m=tiling || m=floating; }
+case "$m" in tiling|floating) ;; *) echo "usage: rs mode tiling|floating|toggle"; exit 1;; esac
+echo "$m" > "$D/mode"
+if [ ! -e "$D/.running" ] || [ -z "${DISPLAY:-}" ]; then echo "layout set to $m (applies at next login)"; exit 0; fi
+[ "$m" = "$cur" ] && { notify-send "RedStrike" "already in $m mode" 2>/dev/null; exit 0; }
+touch "$D/.switch"
+if [ "$cur" = floating ]; then openbox --exit 2>/dev/null; else i3-msg exit >/dev/null 2>&1; fi
+sleep 3
+if [ -e "$D/.switch" ]; then     # the session loop did not pick it up (window manager did not exit)
+  rm -f "$D/.switch"; notify-send "RedStrike" "could not switch to $m" 2>/dev/null; exit 1
+fi
+notify-send "RedStrike" "$m mode" 2>/dev/null

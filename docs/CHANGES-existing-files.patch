@@ -1,0 +1,626 @@
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index 602231a..4be79bf 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -10,6 +10,17 @@ permissions:
+   contents: write
+ 
+ jobs:
++  # Runs the Security Center tests against a real kernel. Not gating the build until you have seen it pass on your runners
++  # (to gate: add `needs: test` to the build job).
++  test:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - name: install test dependencies
++        run: sudo apt-get update && sudo apt-get install -y nftables iproute2 bubblewrap jq iputils-ping shellcheck python3-yaml python3-jsonschema python3-pil sudo
++      - name: run tests
++        run: sudo bash tests/run-all.sh
++
+   iso:
+     strategy:
+       fail-fast: false
+@@ -38,11 +49,11 @@ jobs:
+         uses: actions/upload-artifact@v4
+         with:
+           name: redstrike-${{ matrix.arch }}
+-          path: out/*.iso
++          path: out/redstrike-*
+           compression-level: 0
+ 
+       - name: release (tags only)
+         if: startsWith(github.ref, 'refs/tags/')
+         uses: softprops/action-gh-release@v2
+         with:
+-          files: out/*.iso
++          files: out/redstrike-*
+diff --git a/README.md b/README.md
+index ca44e89..8ea3644 100644
+--- a/README.md
++++ b/README.md
+@@ -1,34 +1,43 @@
+-# RedStrike (v4)
+-Black, minimal security OS on Ubuntu 24.04 (Ubuntu's own kernel). amd64 + arm64. Default = tiling desktop (i3) with Hyprland-style gaps, borders, auto-dwindle tiling and a dropdown terminal. Floating mode (Openbox, title bars) is one click away.
++# RedStrike 1.0
++Black, minimal security OS on Ubuntu 24.04 (Ubuntu's own kernel). amd64 + arm64. Default = tiling desktop (i3) with gaps, borders, auto-dwindle tiling and a dropdown terminal. Floating mode (Openbox, title bars) is one click away. Four themes, a verified Security Center, and a graphical installer.
+ 
+-## Login
+-User `rs`, no password, passwordless sudo.
++## Try it, then install it
++Boot the ISO: **RedStrike (Live Mode)** to try it, or **Install RedStrike** to go straight to the installer. In the live session the user is `rs` (no password, passwordless sudo). To install to disk: start menu > **Install RedStrike**. Installation is fully offline (UEFI and BIOS); you create your own account and the installed system boots to a themed GRUB menu and login screen. Details, and what to test: `docs/INSTALLER.md`.
+ 
+ ## Panel (top)
+-[RedStrike logo] = start menu (apps, settings, power) | [term] | [net] | [tools] | workspaces + windows | tray | clock. Right-click the logo = power menu.
++[RedStrike logo] = start menu (apps, settings, power) | [term] | [net] | [tools] | [sec] live security status | workspaces + windows | tray | clock. Right-click the logo = power menu.
+ 
+ ## Keys (Super; Alt works for the core ones)
+-Super+Enter terminal | Super+Space start menu | Super+D apps | Super+T security tools | Super+N network | Super+B browser | Super+E files
++Super+Enter terminal | Super+Space start menu | Super+D apps | Super+T security tools | **Super+S Security Center** | Super+N network | Super+B browser | Super+E files
+ Super+Q close | Super+V float | Super+F fullscreen | Super+W tabbed/split | Super+arrows (or h/j/k/l) focus | +Shift move | Super+R resize mode
+ Super+1..9 workspace, +Shift move window | Super+Tab next workspace | Super+- scratchpad | F12 dropdown terminal | Super+Shift+S screenshot | Super+Shift+T theme | Super+Shift+E power
+ Mouse: Super+left-drag moves floating windows, Super+right-drag resizes.
+ 
+-## Terminal
+-Right-click = Copy / Paste / Paste Selection / Open Tab / Preferences. Selecting text copies it.
+-Commands: ifconfig, ip, ping, neofetch, fastfetch (`ff`), nano, ssh, htop, tree, unzip, dig, whois, lspci, lsusb, man ...
+-
+-## Apps
+-Files (Thunar), Settings (xfce4-settings: appearance, display, keyboard, mouse), Wi-Fi/network (rs-net + tray applet), Audio (pavucontrol), Archives (engrampa), Text editor (mousepad), Screenshot, Power manager, Task manager, Images (ristretto), Calculator (mate-calc), PDF (atril), Firefox.
+-
+ ## Look
+-`rs-theme red|blue|green|<hex>` recolours panel, borders, menus, terminal, GTK apps, prompt, fastfetch/neofetch logo. `rs-wallpaper` picks the wallpaper (default = RedStrike Cyber Fortress). `rs-mode tiling|floating` switches layout. `rs-fx off` disables fade effects. `rs-dpi 144` for Retina text.
+-
+-## Build
+-`sudo bash build-iso.sh amd64|arm64` (native arch) or GitHub Actions > build-iso.
+-
+-## Changelog 1.0 (final)
+-- Sound fixed: dbus-user-session + rtkit added (the audio manager could not start without a user session bus). Live user is in the audio/video groups, card is unmuted at login (`rs-audio fix|test|status`).
+-- Shutdown/reboot no longer waits for ENTER ("remove the installation medium"); shorter systemd stop timeouts.
+-- No more busy/spinning cursor after launching apps (startup notification disabled in i3, Openbox and the panel).
+-- Screen never blanks, Firefox/Thunar are the defaults, tray volume icon, OS reports itself as RedStrike 1.0.
+-- UTM: add a Sound device (Intel HDA) under Devices if sound is still silent. Run `rs-diag` and share ~/redstrike-diag.txt if anything misbehaves.
++* **Themes**: `rs-theme red|blue|green|mono` (or Settings > Theme). **red is the default**; mono = black & white. It recolours panel, borders, menus, terminal, GTK apps, prompt, logo **and the wallpaper**. Switching is lossless.
++* **Wallpapers**: `rs-wallpaper` (Settings > Wallpaper). Only RedStrike artwork is shipped (red, blue, green, black & white); you can pick your own pictures from ~/Pictures, ~/Downloads, ~/Desktop.
++* **Transparency**: Settings > Transparency, or `rs-transparency preset opaque|subtle|glass|max`, `rs-transparency set windows|terminal|panel|menus|notifications 30-100`. Windows, terminal, top bar, launcher menus and notifications are controlled separately; your choices persist across theme changes.
++* Layout `rs-mode tiling|floating`, effects `rs-fx off`, HiDPI text `rs-dpi 144`.
++* Boot menu and login screen use the RedStrike theme (artwork generator: `python3 tools/make-assets.py`).
++
++## Security Center, Super+S
++Restricted Mode with profiles, an emergency disconnect, audits, sandboxes and labs, where every status is *verified* against the real system. `rs-secure status|enable|disable|kill|release|audit|logs ...`, `rs-sandbox`, `rs-lab`, `rs-pack`, `rs-offline`. Guide and limits: `docs/SECURITY.md`.
++
++## Terminal and apps
++Right-click = Copy / Paste / Paste Selection / Open Tab / Preferences. Files (Thunar), Settings, Wi-Fi (rs-net + tray applet), Audio (pavucontrol), Archives, Text editor (mousepad), Screenshot, Task manager, Images, Calculator, PDF, Firefox. Tool packs: `rs-pack install network|web|forensics|re|cloud`.
++
++## Build and test
++`sudo bash build-iso.sh amd64|arm64` (native arch) or GitHub Actions > build-iso. Each build writes `redstrike-<arch>.release.json` (exact size, checksum, installer flag). `sudo bash tests/run-all.sh` runs every test group.
++
++## Known limits
++See `docs/SECURITY.md` and `docs/INSTALLER.md` ("Not verified"). In short: the installer's disk writing and the first boot of an installed system need a real-VM check on each release; IPv6 and NetworkManager-specific controls report *unsupported/unknown* rather than guess; `rs-autotile` (auto-dwindle) has a pre-existing Python syntax error and does not run: replace its line 2 with `import os; os.environ.pop("DESKTOP_STARTUP_ID", None)` to enable it.
++
++## Release 1.0 (production)
++Everything below is new relative to the original live image:
++- **Security Center** and the `redstrike-secd` service: verified Restricted Mode, 4 profiles + custom, kill switch, drift repair, audits, `rs-sandbox`, `rs-lab`, `rs-pack`, `rs-offline`, AppArmor.
++- **Graphical installer** (Calamares): offline, UEFI + BIOS, RedStrike-branded; the installed system gets a clean state (no live auto-login, correct sudo rule).
++- **RedStrike boot menu** (live and installed) with "RedStrike (Live Mode)" and "Install RedStrike" entries.
++- **Themes**: red (default), blue, green, black & white, each with its own wallpaper; **new login screen**; **Transparency** settings.
++- Fixes found in real use: output wrapping, the monitor flagging its own files, apt-lock waits for tool packs, lab leftovers, AppArmor complain-mode profiles no longer shown as a fault.
++- Earlier fixes still in place: sound (dbus-user-session + rtkit), shutdown without waiting for ENTER, no busy cursor, screen never blanks. Run `rs-diag` and share ~/redstrike-diag.txt if anything misbehaves.
++- Touched existing files are listed in `docs/CHANGES-existing-files.patch`. `/etc/nftables.conf` is unchanged.
+diff --git a/build-iso.sh b/build-iso.sh
+index 6514f3a..edfd54c 100755
+--- a/build-iso.sh
++++ b/build-iso.sh
+@@ -33,7 +33,7 @@ printf '#!/bin/sh\nexit 101\n' > "$R/usr/sbin/policy-rc.d"; chmod +x "$R/usr/sbi
+ echo "== 2/6 packages (names missing on this arch are skipped)"
+ chroot "$R" apt-get update -qq
+ : > "$W/pkgs.ok"
+-for p in $(cat "$HERE/packages.txt"); do
++for p in $(sed 's/#.*//' "$HERE/packages.txt"); do   # comments (#) are ignored
+   if [ -n "$(chroot "$R" apt-cache policy "$p" 2>/dev/null | awk '/Candidate/ && $2!="(none)"{print $2}')" ]; then echo "$p" >> "$W/pkgs.ok"; else echo "skip (not available on $ARCH): $p"; fi
+ done
+ cp "$W/pkgs.ok" "$R/pkgs.txt"
+@@ -70,6 +70,14 @@ locale-gen en_US.UTF-8 >/dev/null; update-locale LANG=en_US.UTF-8
+ # NOTE: a regular file, never a symlink to the binary (that overwrote lightdm once)
+ rm -f /etc/X11/default-display-manager; echo /usr/sbin/lightdm > /etc/X11/default-display-manager
+ systemctl enable lightdm NetworkManager nftables redstrike-groups >/dev/null 2>&1 || true
++# wallpapers: only RedStrike artwork is shipped (the picker lists /usr/share/backgrounds/redstrike and the user's own folders)
++find /usr/share/backgrounds -mindepth 1 -maxdepth 1 ! -name redstrike -exec rm -rf {} + 2>/dev/null || true
++rm -rf /usr/share/gnome-background-properties /usr/share/xfce4/backdrops /usr/share/wallpapers 2>/dev/null || true
++# RedStrike Security Center: enable the service and refuse to build an image where it cannot work
++chmod +x /usr/lib/redstrike/redstrike-secd
++python3 -m compileall -q /usr/lib/redstrike || { echo "FATAL: redstrike-secd does not compile"; exit 1; }
++/usr/lib/redstrike/redstrike-secd --selftest || { echo "FATAL: redstrike-secd selftest failed"; exit 1; }
++systemctl enable redstrike-secd >/dev/null 2>&1 || { echo "FATAL: cannot enable redstrike-secd"; exit 1; }
+ systemctl set-default graphical.target
+ for s in bluetooth cups cups-browsed avahi-daemon ModemManager apport snapd; do systemctl disable $s 2>/dev/null || true; systemctl mask $s 2>/dev/null || true; done
+ sed -i 's/^NAME=.*/NAME="RedStrike"/' /etc/os-release
+@@ -104,31 +112,58 @@ echo "== 4/6 sanity checks"
+ chroot "$R" /bin/bash -c 'lsinitramfs /boot/initrd.img-* | grep -q "scripts/casper"' || { echo "FATAL: casper missing from initramfs"; exit 1; }
+ head -c4 "$R/usr/sbin/lightdm" | grep -q ELF || { echo "FATAL: /usr/sbin/lightdm is not a binary"; exit 1; }
+ [ -f "$R/etc/X11/default-display-manager" ] && [ ! -L "$R/etc/X11/default-display-manager" ] || { echo "FATAL: default-display-manager"; exit 1; }
+-for b in xfce4-terminal i3 openbox tint2 rofi zsh nmap thunar mousepad pipewire wireplumber; do chroot "$R" which $b >/dev/null || { echo "FATAL: $b missing"; exit 1; }; done
++for b in xfce4-terminal i3 openbox tint2 rofi zsh nmap thunar mousepad pipewire wireplumber bwrap jq nft apparmor_parser; do chroot "$R" which $b >/dev/null || { echo "FATAL: $b missing"; exit 1; }; done
+ K=$(ls -1 "$R"/boot/vmlinuz-* | sort -V | tail -1); I=$(ls -1 "$R"/boot/initrd.img-* | sort -V | tail -1)
+ cp "$K" "$ISO/casper/vmlinuz"; cp "$I" "$ISO/casper/initrd"; chmod 644 "$ISO/casper/vmlinuz"
++# installer components: a missing piece is reported loudly and recorded in release.json, but does not stop the build
++INSTALLER=1; for b in calamares unsquashfs grub-install efibootmgr parted sgdisk; do chroot "$R" which $b >/dev/null 2>&1 || { echo "WARN: installer component missing: $b"; INSTALLER=0; }; done
++[ -f "$R/etc/calamares/settings.conf" ] || { echo "WARN: /etc/calamares/settings.conf missing"; INSTALLER=0; }
++echo "installer: $([ $INSTALLER = 1 ] && echo ready || echo NOT READY)"
++# look & boot assets: a missing wallpaper/login theme/GRUB theme should fail the build, not your first boot
++for a in usr/share/backgrounds/redstrike/red.jpg usr/share/backgrounds/redstrike/blue.jpg usr/share/backgrounds/redstrike/green.jpg usr/share/backgrounds/redstrike/mono.jpg \
++         usr/share/themes/RedStrike-Login/gtk-3.0/gtk.css usr/share/redstrike/grub-theme/theme.txt usr/share/redstrike/grub-theme/jbmono-16.pf2 usr/local/bin/rs-transparency; do
++  [ -e "$R/$a" ] || { echo "FATAL: missing $a"; exit 1; }
++done
++[ -x "$R/usr/lib/redstrike/redstrike-secd" ] && [ -f "$R/etc/systemd/system/redstrike-secd.service" ] && [ -f "$R/usr/share/redstrike/profiles/restricted-network.json" ] \
++  || { echo "FATAL: Security Center files missing from the image"; exit 1; }
+ cleanup
++# measured AFTER cleanup: while /proc,/sys,/dev are still bind-mounted in the chroot, du walks the live host /proc and fails.
++# Release metadata must never be able to fail the build, so every step here is best-effort.
++mkdir -p "$OUT"
++INSTALLED_BYTES=$(du -sb --one-file-system "$R" 2>/dev/null | cut -f1 || true); INSTALLED_BYTES=${INSTALLED_BYTES:-0}
++dpkg-query --admindir="$R/var/lib/dpkg" -W -f='${Package}\t${Version}\n' 2>/dev/null | sort > "$OUT/redstrike-$ARCH.packages.txt" || : > "$OUT/redstrike-$ARCH.packages.txt"
+ 
+ echo "== 5/6 compress"
+ mksquashfs "$R" "$ISO/casper/filesystem.squashfs" -comp zstd -Xcompression-level 10 -b 256K -noappend -e boot/initrd.img.old boot/vmlinuz.old
+ echo "RedStrike live" > "$ISO/.disk/info"
+ cp "$HERE/grub-bg.jpg" "$ISO/boot/grub/bg.jpg" 2>/dev/null || true
++mkdir -p "$ISO/boot/grub/themes"; cp -r "$HERE/overlay/usr/share/redstrike/grub-theme" "$ISO/boot/grub/themes/redstrike"
+ cat > "$ISO/boot/grub/grub.cfg" <<'EOF'
+ set default=0
+ set timeout=5
+ insmod all_video
+ insmod gfxterm
+ insmod jpeg
++insmod png
+ set gfxmode=auto
++loadfont /boot/grub/themes/redstrike/jbmono-14.pf2
++loadfont /boot/grub/themes/redstrike/jbmono-16.pf2
+ terminal_output gfxterm
++insmod gfxmenu
++# if the theme cannot load, GRUB falls back to the plain colours below and the menu still works
+ background_image /boot/grub/bg.jpg
+ set menu_color_normal=light-gray/black
+ set menu_color_highlight=black/light-red
++set theme=/boot/grub/themes/redstrike/theme.txt
+ 
+-menuentry "RedStrike live" {
++menuentry "RedStrike (Live Mode)" {
+     linux /casper/vmlinuz boot=casper quiet loglevel=3 plymouth.enable=0 noprompt ---
+     initrd /casper/initrd
+ }
++menuentry "Install RedStrike" {
++    linux /casper/vmlinuz boot=casper quiet loglevel=3 plymouth.enable=0 noprompt redstrike.install ---
++    initrd /casper/initrd
++}
+ menuentry "RedStrike live (safe graphics)" {
+     linux /casper/vmlinuz boot=casper nomodeset plymouth.enable=0 noprompt ---
+     initrd /casper/initrd
+@@ -142,3 +177,26 @@ EOF
+ echo "== 6/6 iso"
+ grub-mkrescue -o "$OUT/redstrike-$ARCH.iso" "$ISO" -- -volid REDSTRIKE
+ ls -lh "$OUT/redstrike-$ARCH.iso"
++# release metadata: exact sizes are measured, never assumed (design target ~1.4 GB for the ISO)
++ISO_BYTES=$(stat -c %s "$OUT/redstrike-$ARCH.iso"); SQ_BYTES=$(stat -c %s "$ISO/casper/filesystem.squashfs")
++( cd "$OUT" && sha256sum "redstrike-$ARCH.iso" > "redstrike-$ARCH.iso.sha256" )
++INSTALLER=${INSTALLER:-0} ISO_BYTES=$ISO_BYTES SQ_BYTES=$SQ_BYTES INSTALLED_BYTES=$INSTALLED_BYTES ARCH=$ARCH OUT=$OUT HERE=$HERE python3 - <<'PY'
++import hashlib, json, os, subprocess, time
++out, arch = os.environ["OUT"], os.environ["ARCH"]
++iso = os.path.join(out, "redstrike-%s.iso" % arch)
++h = hashlib.sha256()
++with open(iso, "rb") as f:
++    for c in iter(lambda: f.read(1 << 20), b""): h.update(c)
++try: commit = subprocess.check_output(["git", "-C", os.environ["HERE"], "rev-parse", "--short", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
++except Exception: commit = None
++pk = open(os.path.join(out, "redstrike-%s.packages.txt" % arch)).read().count("\n")
++target = 1_400_000_000
++json.dump({"name": "RedStrike", "version": "1.0", "arch": arch, "built_utc": time.strftime("%FT%TZ", time.gmtime()), "commit": commit,
++           "iso_bytes": int(os.environ["ISO_BYTES"]), "iso_sha256": h.hexdigest(), "squashfs_bytes": int(os.environ["SQ_BYTES"]),
++           "installed_bytes_uncompressed": int(os.environ["INSTALLED_BYTES"]), "package_count": pk, "design_target_iso_bytes": target,
++           "within_design_target": int(os.environ["ISO_BYTES"]) <= target, "graphical_installer": os.environ.get("INSTALLER") == "1",
++           "offline": {"live_environment": "bundled applications work without internet", "offline_installation": "supported: the graphical installer copies the system from the ISO; no downloads",
++                       "offline_operation": "base system and bundled tools yes; rs-pack, updates and online services need internet"}},
++          open(os.path.join(out, "redstrike-%s.release.json" % arch), "w"), indent=1)
++print("release metadata written: redstrike-%s.release.json" % arch)
++PY
+diff --git a/overlay/etc/lightdm/lightdm-gtk-greeter.conf b/overlay/etc/lightdm/lightdm-gtk-greeter.conf
+index 838733a..9f0eb40 100644
+--- a/overlay/etc/lightdm/lightdm-gtk-greeter.conf
++++ b/overlay/etc/lightdm/lightdm-gtk-greeter.conf
+@@ -1,5 +1,14 @@
+ [greeter]
+-background=#0a0a0a
+-theme-name=Adwaita-dark
+-font-name=JetBrains Mono 10
+-indicators=~host;~spacer;~clock;~spacer;~power
++# your wallpaper behind a translucent login card; the RedStrike mark is the default avatar
++background=/usr/share/backgrounds/redstrike/red.jpg
++theme-name=RedStrike-Login
++icon-theme-name=Adwaita
++cursor-theme-name=Adwaita
++font-name=JetBrains Mono 11
++default-user-image=/usr/share/icons/hicolor/256x256/apps/redstrike.png
++clock-format=%a %d %b   %H:%M
++indicators=~host;~spacer;~clock;~spacer;~session;~a11y;~power
++position=50%,center 80%,center
++user-background=false
++hide-user-image=true
++screensaver-timeout=60
+diff --git a/overlay/etc/skel/.config/dunst/dunstrc b/overlay/etc/skel/.config/dunst/dunstrc
+index 0b34241..f35420b 100644
+--- a/overlay/etc/skel/.config/dunst/dunstrc
++++ b/overlay/etc/skel/.config/dunst/dunstrc
+@@ -1,5 +1,6 @@
+ [global]
+ font = JetBrains Mono 10
++transparency = 0
+ frame_width = 3
+ frame_color = "#e5484d"
+ corner_radius = 0
+diff --git a/overlay/etc/skel/.config/i3/config b/overlay/etc/skel/.config/i3/config
+index 17f56ae..a412afb 100644
+--- a/overlay/etc/skel/.config/i3/config
++++ b/overlay/etc/skel/.config/i3/config
+@@ -39,6 +39,8 @@ bindsym $mod+space exec --no-startup-id rs-start
+ bindsym $alt+space exec --no-startup-id rs-start
+ bindsym $mod+t exec --no-startup-id rs-menu
+ bindsym $alt+t exec --no-startup-id rs-menu
++bindsym $mod+s exec --no-startup-id rs-security
++bindsym $alt+s exec --no-startup-id rs-security
+ bindsym $mod+n exec --no-startup-id rs-net
+ bindsym $alt+n exec --no-startup-id rs-net
+ bindsym $mod+b exec --no-startup-id rs-browser
+diff --git a/overlay/etc/skel/.config/tint2/tint2rc b/overlay/etc/skel/.config/tint2/tint2rc
+index 7173f3e..8e592be 100644
+--- a/overlay/etc/skel/.config/tint2/tint2rc
++++ b/overlay/etc/skel/.config/tint2/tint2rc
+@@ -4,7 +4,7 @@ background_color = #0a0a0a 100
+ border_color = #1c1c1c 100
+ 
+ startup_notifications = 0
+-panel_items = PPPPTSC
++panel_items = PPPPETSC
+ panel_position = top center horizontal
+ panel_size = 100% 28
+ panel_margin = 0 0
+@@ -71,3 +71,17 @@ button_padding = 6 0 4
+ button_background_id = 0
+ button_lclick_command = rs-menu
+ button_rclick_command = rofi -show run
++
++execp = new
++execp_command = rs-secure panel
++execp_interval = 5
++execp_has_icon = 0
++execp_markup = 1
++execp_continuous = 0
++execp_font = JetBrains Mono 9
++execp_font_color = #c8c8c8 100
++execp_padding = 6 0 4
++execp_background_id = 0
++execp_tooltip = Security Center (click to open)
++execp_lclick_command = rs-security
++execp_rclick_command = rs-term rs-secure status
+diff --git a/overlay/etc/skel/.local/share/rofi/themes/redstrike.rasi b/overlay/etc/skel/.local/share/rofi/themes/redstrike.rasi
+index a85191b..18e0df9 100644
+--- a/overlay/etc/skel/.local/share/rofi/themes/redstrike.rasi
++++ b/overlay/etc/skel/.local/share/rofi/themes/redstrike.rasi
+@@ -1,5 +1,5 @@
+-* { bg: #0a0a0a; fg: #c8c8c8; ac: #e5484d; font: "JetBrains Mono 11";
+-    background-color: @bg; text-color: @fg; border-color: @ac; }
++* { bg: #0a0a0a; bga: #0a0a0a; fg: #c8c8c8; ac: #e5484d; font: "JetBrains Mono 11";
++    background-color: @bga; text-color: @fg; border-color: @ac; }
+ window { width: 560px; border: 3px; padding: 0; }
+ mainbox { padding: 10px; border: 0; }
+ inputbar { padding: 6px; border: 0; children: [prompt, entry]; }
+@@ -8,5 +8,5 @@ entry { text-color: @fg; }
+ listview { lines: 16; scrollbar: false; border: 0; padding: 6px 0 0 0; }
+ element { padding: 4px 6px; border: 0; }
+ element-text { background-color: inherit; text-color: inherit; }
+-element normal.normal, element alternate.normal, element normal.active, element alternate.active, element normal.urgent, element alternate.urgent { background-color: @bg; text-color: @fg; }
++element normal.normal, element alternate.normal, element normal.active, element alternate.active, element normal.urgent, element alternate.urgent { background-color: @bga; text-color: @fg; }
+ element selected.normal, element selected.active, element selected.urgent { background-color: @ac; text-color: @bg; }
+diff --git a/overlay/etc/sysctl.d/99-redstrike.conf b/overlay/etc/sysctl.d/99-redstrike.conf
+index 63c9dac..8ccaa1c 100644
+--- a/overlay/etc/sysctl.d/99-redstrike.conf
++++ b/overlay/etc/sysctl.d/99-redstrike.conf
+@@ -11,3 +11,7 @@ net.ipv4.tcp_syncookies=1
+ fs.protected_symlinks=1
+ fs.protected_hardlinks=1
+ fs.suid_dumpable=0
++
++# AppArmor is installed. Ubuntu would set this to 1 and block unprivileged user namespaces (bubblewrap/rs-sandbox, Firefox-style sandboxes).
++# Set to 1 if you do not use rs-sandbox / rs-lab and want that extra hardening.
++kernel.apparmor_restrict_unprivileged_userns=0
+diff --git a/overlay/usr/local/bin/rs-autostart b/overlay/usr/local/bin/rs-autostart
+index 3f6e17c..b346da8 100755
+--- a/overlay/usr/local/bin/rs-autostart
++++ b/overlay/usr/local/bin/rs-autostart
+@@ -12,7 +12,7 @@ run dunst
+ run xfsettingsd
+ run tint2
+ run nm-applet
+-run spice-vdagent
++[ -e /run/redstrike/block-clipboard ] || run spice-vdagent
+ run xfce4-power-manager
+ run pasystray
+ ( sleep 5; rs-audio fix >/dev/null 2>&1 ) &
+@@ -20,4 +20,9 @@ if [ ! -f ~/.config/redstrike/nofx ]; then run picom --config ~/.config/picom/pico
+ if [ "$DESKTOP_SESSION" = i3 ] || pgrep -x i3 >/dev/null; then
+   pgrep -fx 'python3 /usr/local/bin/rs-autotile' >/dev/null || ( python3 /usr/local/bin/rs-autotile >/dev/null 2>&1 & )
+ fi
++if grep -qw redstrike.install /proc/cmdline 2>/dev/null && command -v rs-installer >/dev/null 2>&1; then
++  ( sleep 4; rs-installer ) >/dev/null 2>&1 &
++elif grep -qw boot=casper /proc/cmdline 2>/dev/null && command -v rs-installer >/dev/null 2>&1; then
++  ( sleep 10; notify-send 'RedStrike live session' 'To install to disk: start menu > Install RedStrike' ) >/dev/null 2>&1 &
++fi
+ exit 0
+diff --git a/overlay/usr/local/bin/rs-genmenu b/overlay/usr/local/bin/rs-genmenu
+index 36e6ec7..99217b3 100755
+--- a/overlay/usr/local/bin/rs-genmenu
++++ b/overlay/usr/local/bin/rs-genmenu
+@@ -6,7 +6,7 @@ T=/usr/share/redstrike/tools.tsv; OUT=${1:-$HOME/.config/openbox/menu.xml}
+ echo '<?xml version="1.0" encoding="UTF-8"?><openbox_menu xmlns="http://openbox.org/3.4/menu">'
+ echo '<menu id="root-menu" label="redstrike">'
+ echo '<item label="terminal"><action name="Execute"><command>rs-term</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
+-echo '<item label="browser"><action name="Execute"><command>firefox-esr</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
++echo '<item label="browser"><action name="Execute"><command>rs-browser</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
+ echo '<item label="run..."><action name="Execute"><command>rofi -show run</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
+ echo '<separator/>'
+ for c in $(cut -f1 $T | sort -u); do
+@@ -16,6 +16,8 @@ for c in $(cut -f1 $T | sort -u); do
+ done
+ echo '<separator/>'
+ echo '<item label="network"><action name="Execute"><command>rs-net</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
++echo '<item label="security center"><action name="Execute"><command>rs-security</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
++echo '<item label="install redstrike"><action name="Execute"><command>rs-installer</command><startupnotify><enabled>no</enabled></startupnotify></action></item>'
+ echo '<menu id="m-theme" label="theme">'
+ for t in red blue green; do echo "<item label=\"$t\"><action name=\"Execute\"><command>rs-theme $t</command><startupnotify><enabled>no</enabled></startupnotify></action></item>"; done
+ echo '</menu>'
+diff --git a/overlay/usr/local/bin/rs-install b/overlay/usr/local/bin/rs-install
+index 620984b..62a7819 100755
+--- a/overlay/usr/local/bin/rs-install
++++ b/overlay/usr/local/bin/rs-install
+@@ -4,7 +4,22 @@ unset DESKTOP_STARTUP_ID
+ set -e
+ S=""; [ "$(id -u)" -ne 0 ] && S=sudo
+ A=$(dpkg --print-architecture); case $A in amd64) GA=amd64; GB=x86_64;; arm64) GA=arm64; GB=aarch64;; esac
+-apt_i() { $S apt-get update -qq; $S apt-get install -y --no-install-recommends "$@"; }
++# A freshly booted Ubuntu runs background package jobs (apt-daily, unattended-upgrades) that hold the apt/dpkg lock.
++# Wait for them instead of failing with "Could not get lock ... another process is using it".
++apt_wait() {
++  local n=0
++  while pgrep -x 'apt|apt-get|dpkg|aptitude|unattended-upgr|packagekitd|apt.systemd.dai' >/dev/null 2>&1; do
++    [ $n -eq 0 ] && echo "waiting for another package operation (the system updater) to finish..." >&2
++    n=$((n+1)); [ $n -gt 180 ] && { echo "the package system is still busy after 6 minutes; try again in a moment" >&2; return 1; }
++    sleep 2
++  done
++}
++apt_update() { # once per session (or when forced / older than an hour)
++  if [ "${1:-}" = force ] || [ ! -f /tmp/.rs-apt-updated ] || [ -n "$(find /tmp/.rs-apt-updated -mmin +60 2>/dev/null)" ]; then
++    apt_wait || return 1; $S apt-get -o DPkg::Lock::Timeout=300 update -qq && touch /tmp/.rs-apt-updated
++  fi
++}
++apt_i() { apt_update || return 1; apt_wait || return 1; $S apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends "$@"; }
+ ghbin() { # ghbin owner/repo binary
+   apt_i curl jq unzip ca-certificates >/dev/null
+   url=$(curl -fsSL "https://api.github.com/repos/$1/releases/latest" | jq -r --arg a "$GA" --arg b "$GB" \
+@@ -19,6 +34,8 @@ gitapp() { # gitapp url dir launcher-command-line name
+   printf '#!/bin/sh\nexec %s "$@"\n' "$3" | $S tee /usr/local/bin/$4 >/dev/null; $S chmod +x /usr/local/bin/$4; echo "installed $4"
+ }
+ case "$1" in
++  __update) apt_update force;;
++  __purge) apt_wait && $S apt-get -o DPkg::Lock::Timeout=300 purge -y "$2" && $S apt-get -o DPkg::Lock::Timeout=300 autoremove -y;;
+   apt:*) apt_i "${1#apt:}";;
+   subfinder) ghbin projectdiscovery/subfinder subfinder;;
+   httpx) ghbin projectdiscovery/httpx httpx;;
+@@ -31,6 +48,8 @@ case "$1" in
+   impacket) apt_i pipx; pipx install impacket;;
+   bloodhound) apt_i pipx; pipx install bloodhound;;
+   volatility3) apt_i pipx; pipx install volatility3;;
++  prowler) apt_i pipx; pipx install prowler;;
++  scoutsuite) apt_i pipx; pipx install scoutsuite;;
+   evil-winrm) apt_i ruby ruby-dev build-essential; $S gem install evil-winrm;;
+   seclists) apt_i git ca-certificates; $S git clone --depth 1 https://github.com/danielmiessler/SecLists /usr/share/seclists;;
+   firefox) apt_i wget gnupg ca-certificates; $S install -d -m755 /etc/apt/keyrings
+diff --git a/overlay/usr/local/bin/rs-pack b/overlay/usr/local/bin/rs-pack
+index 65f43d4..4b07469 100755
+--- a/overlay/usr/local/bin/rs-pack
++++ b/overlay/usr/local/bin/rs-pack
+@@ -1,9 +1,41 @@
+ #!/usr/bin/env bash
+ unset DESKTOP_STARTUP_ID
+-# rs-pack list | add <name|apt:pkg|any-apt-package> | rm <pkg>
+-case "$1" in
+-  list) echo "installers: subfinder httpx nuclei amass nikto responder exploitdb netexec impacket bloodhound volatility3 evil-winrm seclists firefox metasploit ghidra"; echo "or: rs-pack add apt:<package>";;
+-  add)  rs-install "$2";;
+-  rm)   sudo apt-get purge -y "$2" && sudo apt-get autoremove -y;;
+-  *)    echo "usage: rs-pack list | add <name|apt:pkg> | rm <pkg>";;
++# rs-pack: tool manager (Ubuntu-compatible sources only; no Kali/Parrot repositories)
++#   list | profiles | search TERM | info NAME | install NAME|PROFILE|apt:PKG | remove PKG | update
++#   (add = install, rm = remove: the original commands keep working)
++T=/usr/share/redstrike/tools.tsv; K=/usr/share/redstrike/packs.tsv
++profiles() { cut -f1 "$K" | sort -u; }
++spec_of() { awk -F'\t' -v x="$1" '$2==x{print $4; exit}' "$T"; }
++installed() { # installed? for a spec
++  case "$1" in apt:*) dpkg -s "${1#apt:}" 2>/dev/null | grep -q 'Status: install ok installed';; *) command -v "$1" >/dev/null 2>&1 || [ -x "$HOME/.local/bin/$1" ];; esac; }
++case "${1:-}" in
++  list)
++    echo "installers: subfinder httpx nuclei amass nikto responder exploitdb netexec impacket bloodhound volatility3 evil-winrm seclists firefox metasploit ghidra prowler scoutsuite"
++    echo "profiles:   $(profiles | tr '\n' ' ')all"
++    echo "or: rs-pack add apt:<package>   |   rs-pack search <term>   |   rs-pack info <name>";;
++  profiles) for p in $(profiles); do printf '%-10s %s\n' "$p" "$(awk -F'\t' -v p="$p" '$1==p{printf "%s ",$2}' "$K" | sed 's/apt://g')"; done; echo "all        every profile above";;
++  search)
++    [ -n "${2:-}" ] || { echo "usage: rs-pack search TERM"; exit 2; }
++    echo "-- RedStrike tool list"; grep -i -- "$2" "$T" | awk -F'\t' '{printf "%-10s %-20s %s\n",$1,$2,$3}'
++    echo "-- Ubuntu archive"; apt-cache search -- "$2" 2>/dev/null | head -15 || true
++    compgen -G '/var/lib/apt/lists/*Packages*' >/dev/null || echo "(no package index yet: run rs-pack update, needs internet)";;
++  info)
++    n=${2:-}; [ -n "$n" ] || { echo "usage: rs-pack info NAME"; exit 2; }
++    row=$(awk -F'\t' -v x="$n" '$2==x{print; exit}' "$T")
++    [ -n "$row" ] && awk -F'\t' '{printf "name:      %s\ncategory:  %s\nabout:     %s\ninstaller: %s\n",$2,$1,$3,$4}' <<<"$row"
++    s=$(spec_of "$n"); [ -n "$s" ] || s="apt:$n"
++    if installed "$s" || installed "$n"; then echo "installed: yes"; else echo "installed: no"; fi
++    case "$s" in apt:*) apt-cache policy "${s#apt:}" 2>/dev/null | sed -n '1,3p';; esac;;
++  install|add)
++    n=${2:-}; [ -n "$n" ] || { echo "usage: rs-pack install NAME|PROFILE|apt:PKG"; exit 2; }
++    if [ "$n" = all ]; then list=$(cut -f2 "$K" | sort -u); elif profiles | grep -qx "$n"; then list=$(awk -F'\t' -v p="$n" '$1==p{print $2}' "$K"); else list=""; fi
++    if [ -n "$list" ]; then
++      ok=0; fail=0; for s in $list; do
++        if installed "$s"; then echo "have    $s"; continue; fi
++        if rs-install "$s"; then ok=$((ok+1)); else echo "FAILED  $s"; fail=$((fail+1)); fi
++      done; echo "profile $n: $ok installed, $fail failed"; [ $fail -eq 0 ]
++    else rs-install "$n"; fi;;
++  remove|rm) [ -n "${2:-}" ] || { echo "usage: rs-pack remove PKG"; exit 2; }; rs-install __purge "$2";;
++  update) rs-install __update;;
++  *) echo "usage: rs-pack list | profiles | search TERM | info NAME | install NAME|PROFILE|apt:PKG | remove PKG | update";;
+ esac
+diff --git a/overlay/usr/local/bin/rs-settings b/overlay/usr/local/bin/rs-settings
+index a2231c7..cd9a715 100755
+--- a/overlay/usr/local/bin/rs-settings
++++ b/overlay/usr/local/bin/rs-settings
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env bash
+ unset DESKTOP_STARTUP_ID
+ mode=$(cat ~/.config/redstrike/mode 2>/dev/null || echo tiling)
+-c=$(printf '%s\n' "All settings" "Appearance (GTK theme, icons, fonts)" "Display / resolution" "Keyboard" "Mouse / touchpad" "Audio mixer" "Audio: test / unmute" "Power" "Wi-Fi / network" "Accent colour (red / blue / green)" "Wallpaper" "Text size (HiDPI)" "Effects on/off" "Layout: switch tiling <-> floating" | rofi -dmenu -i -p settings) || exit 0
++c=$(printf '%s\n' "All settings" "Appearance (GTK theme, icons, fonts)" "Display / resolution" "Keyboard" "Mouse / touchpad" "Audio mixer" "Audio: test / unmute" "Power" "Wi-Fi / network" "Theme (red / blue / green / black & white)" "Wallpaper" "Text size (HiDPI)" "Transparency..." "Effects on/off" "Layout: switch tiling <-> floating" | rofi -dmenu -i -p settings) || exit 0
+ case "$c" in
+   "All settings") exec xfce4-settings-manager;;
+   Appearance*) exec xfce4-appearance-settings;;
+@@ -12,7 +12,8 @@ case "$c" in
+   "Audio: test"*) exec rs-term rs-audio test;;
+   Power) exec xfce4-power-manager-settings;;
+   Wi-Fi*) exec rs-net;;
+-  Accent*) exec rs-theme;;
++  Theme*) exec rs-theme;;
++  Transparency*) exec rs-transparency;;
+   Wallpaper) exec rs-wallpaper pick;;
+   "Text size"*) s=$(printf '%s\n' 96 120 144 168 192 | rofi -dmenu -p "dpi") && rs-dpi "$s";;
+   Effects*) exec rs-fx toggle;;
+diff --git a/overlay/usr/local/bin/rs-start b/overlay/usr/local/bin/rs-start
+index bed4117..0a93af5 100755
+--- a/overlay/usr/local/bin/rs-start
++++ b/overlay/usr/local/bin/rs-start
+@@ -2,7 +2,7 @@
+ unset DESKTOP_STARTUP_ID
+ # RedStrike start menu (logo button / Super+Space): apps, settings, power. Everything is clickable.
+ sub() { rofi -dmenu -i -p "$1"; }
+-c=$(printf '%s\n' "Applications" "Files" "Terminal" "Browser" "Text editor" "Calculator" "PDF viewer" "Images" "Archives" "Task manager" "Screenshot" "Security tools" "Network / Wi-Fi" "Settings >" "Power >" | sub redstrike) || exit 0
++c=$({ printf '%s\n' "Applications" "Files" "Terminal" "Browser" "Text editor" "Calculator" "PDF viewer" "Images" "Archives" "Task manager" "Screenshot" "Security tools" "Security Center" "Network / Wi-Fi" "Settings >" "Power >"; grep -qw boot=casper /proc/cmdline 2>/dev/null && echo "Install RedStrike"; } | sub redstrike) || exit 0
+ case "$c" in
+   Applications) exec rofi -show drun;;
+   Files) exec thunar;;
+@@ -16,6 +16,8 @@ case "$c" in
+   "Task manager") exec xfce4-taskmanager;;
+   Screenshot) exec xfce4-screenshooter;;
+   "Security tools") exec rs-menu;;
++  "Security Center") exec rs-security;;
++  "Install RedStrike") exec rs-installer;;
+   "Network / Wi-Fi") exec rs-net;;
+   "Settings >") exec rs-settings;;
+   "Power >") exec rs-power;;
+diff --git a/overlay/usr/local/bin/rs-theme b/overlay/usr/local/bin/rs-theme
+index 76f7cbb..772de6b 100755
+--- a/overlay/usr/local/bin/rs-theme
++++ b/overlay/usr/local/bin/rs-theme
+@@ -1,13 +1,14 @@
+ #!/usr/bin/env bash
+ unset DESKTOP_STARTUP_ID
+-# rs-theme [red|blue|green|<hex>]  -- recolours panel, borders, menus, terminal, GTK apps, prompt, logo
++# rs-theme [red|blue|green|mono|<hex>]  -- recolours panel, borders, menus, terminal, GTK apps, prompt, logo and wallpaper
++# red is the default; mono = black & white (accent #e0e0e0, a value that appears nowhere else in the configs, so switching is lossless)
+ C=~/.config/redstrike; mkdir -p "$C"
+-declare -A P=([red]=e5484d [blue]=4c8dff [green]=3ecf8e)
++declare -A P=([red]=e5484d [blue]=4c8dff [green]=3ecf8e [mono]=e0e0e0)
+ cur=$(cat "$C/accent" 2>/dev/null || echo e5484d)
+ n=${1:-}
+-[ -n "$n" ] || n=$(printf 'red\nblue\ngreen\n' | rofi -dmenu -p theme) || exit 0
++[ -n "$n" ] || n=$(printf 'red\nblue\ngreen\nmono\n' | rofi -dmenu -p theme) || exit 0
+ new=${P[$n]:-${n#\#}}
+-[[ $new =~ ^[0-9a-fA-F]{6}$ ]] || { echo "usage: rs-theme red|blue|green|<hex>"; exit 1; }
++[[ $new =~ ^[0-9a-fA-F]{6}$ ]] || { echo "usage: rs-theme red|blue|green|mono|<hex>"; exit 1; }
+ new=$(tr 'A-F' 'a-f' <<<"$new")
+ for f in ~/.themes/redstrike/openbox-3/themerc ~/.config/tint2/tint2rc ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml ~/.config/gtk-3.0/gtk.css \
+          ~/.local/share/rofi/themes/redstrike.rasi ~/.config/dunst/dunstrc ~/.config/i3/config ~/.tmux.conf ~/.zshrc; do
+@@ -16,7 +17,7 @@ done
+ echo "$new" > "$C/accent"
+ xfconf-query -c xfce4-terminal -p /color-cursor -s "#$new" 2>/dev/null
+ rs-logo "$new"
+-[ "$(cat "$C/wallpaper" 2>/dev/null)" = plain ] && rs-wallpaper plain
++rs-wallpaper restore   # the default wallpaper follows the theme (red/blue/green/mono); a picture you chose stays
+ openbox --reconfigure 2>/dev/null; i3-msg reload >/dev/null 2>&1
+ pkill -x tint2 2>/dev/null; (setsid tint2 >/dev/null 2>&1 &)
+ pkill -x dunst 2>/dev/null; (setsid dunst >/dev/null 2>&1 &)
+diff --git a/overlay/usr/local/bin/rs-wallpaper b/overlay/usr/local/bin/rs-wallpaper
+index 7d3aacc..816ef33 100755
+--- a/overlay/usr/local/bin/rs-wallpaper
++++ b/overlay/usr/local/bin/rs-wallpaper
+@@ -1,9 +1,15 @@
+ #!/usr/bin/env bash
+ unset DESKTOP_STARTUP_ID
+ # rs-wallpaper [pick|restore|default|plain|<image file>]
++# The default wallpaper follows the theme: red (default), blue, green, mono (black & white).
+ C=~/.config/redstrike; mkdir -p "$C"
+-DEF=/usr/share/backgrounds/redstrike.png
+-plain() { python3 - "$(cat $C/accent 2>/dev/null || echo e5484d)" "$C/plain.png" <<'PY'
++BGD=/usr/share/backgrounds/redstrike
++default_img() {
++  case "$(cat "$C/accent" 2>/dev/null || echo e5484d)" in
++    4c8dff) echo "$BGD/blue.jpg";; 3ecf8e) echo "$BGD/green.jpg";; e0e0e0) echo "$BGD/mono.jpg";; *) echo "$BGD/red.jpg";;
++  esac
++}
++plain() { python3 - "$(cat "$C/accent" 2>/dev/null || echo e5484d)" "$C/plain.png" <<'PY'
+ import sys,zlib,struct
+ h,out=sys.argv[1],sys.argv[2]; r,g,b=int(h[0:2],16),int(h[2:4],16),int(h[4:6],16)
+ W,H=1920,1080; bg=bytes([10,10,10])*W; ln=bytearray(bg)
+@@ -15,18 +21,20 @@ PY
+ }
+ apply() {
+   case "$1" in
+-    default) img=$DEF;;
++    default) img=$(default_img);;
++    red|blue|green|mono) img="$BGD/$1.jpg";;
+     plain) plain; img="$C/plain.png";;
+     *) img=$1;;
+   esac
+-  [ -f "$img" ] || img=$DEF
++  [ -f "$img" ] || img=$(default_img)
+   feh --bg-fill "$img" 2>/dev/null || xsetroot -solid "#0a0a0a"
+ }
+ a=${1:-pick}
+ if [ "$a" = pick ]; then
+-  list=$( { echo "RedStrike (default)"; echo "plain black + accent line"; find ~/Pictures ~/Downloads ~/Desktop /usr/share/backgrounds -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | grep -v 'redstrike.png'; } )
++  list=$( { echo "RedStrike (default for this theme)"; echo "RedStrike red"; echo "RedStrike blue"; echo "RedStrike green"; echo "RedStrike black & white"; echo "plain black + accent line"
++            find ~/Pictures ~/Downloads ~/Desktop -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null; } )
+   c=$(printf '%s\n' "$list" | rofi -dmenu -i -p wallpaper) || exit 0
+-  case "$c" in "RedStrike (default)") a=default;; "plain black"*) a=plain;; *) a=$c;; esac
++  case "$c" in "RedStrike (default"*) a=default;; "RedStrike red") a=red;; "RedStrike blue") a=blue;; "RedStrike green") a=green;; "RedStrike black"*) a=mono;; "plain black"*) a=plain;; *) a=$c;; esac
+   echo "$a" > "$C/wallpaper"
+ elif [ "$a" = restore ]; then
+   a=$(cat "$C/wallpaper" 2>/dev/null || echo default)
+diff --git a/packages.txt b/packages.txt
+index 36baadf..27816af 100644
+--- a/packages.txt
++++ b/packages.txt
+@@ -15,3 +15,21 @@ nmap masscan ffuf gobuster whatweb sqlmap hydra john aircrack-ng hcxtools hcxdum
+ gdb radare2 binwalk foremost libimage-exiftool-perl python3-pwntools python3-impacket
+ pipewire-audio libspa-0.2-modules pasystray fonts-dejavu-core fonts-liberation xdg-user-dirs
+ dbus-user-session rtkit
++bubblewrap
++apparmor
++apparmor-utils
++calamares
++squashfs-tools
++efibootmgr
++parted
++gdisk
++dosfstools
++os-prober
++grub-common
++grub2-common
++grub-pc-bin
++grub-efi-amd64-bin
++grub-efi-amd64-signed
++grub-efi-arm64-bin
++grub-efi-arm64-signed
++shim-signed

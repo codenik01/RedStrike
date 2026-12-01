@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+unset DESKTOP_STARTUP_ID
+# terminal tool browser: rs-tools [filter]
+T=/usr/share/redstrike/tools.tsv
+sel=$(awk -F'\t' '{printf "%-10s %-22s %s\n",$1,$2,$3}' $T | fzf --query="${1:-}" --prompt="redstrike> " --reverse --height=60%) || exit 0
+c=$(awk '{print $2}' <<<"$sel"); p=$(awk -F'\t' -v x="$c" '$2==x{print $4}' $T | head -1)
+rs-run "$c" "$p"

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+unset DESKTOP_STARTUP_ID
+# rs-dpi [auto|96|110|120|144|192]   scale text, cursor and panel for the screen (HiDPI / UTM on a Mac: try 144)
+#   auto  = pick from the screen height (default at login); a number = fixed value and auto is switched off
+#   rs-dpi          shows the current value
+X=$HOME/.Xresources; D=$HOME/.config/redstrike; mkdir -p "$D"
+cur=$(sed -n 's/^Xft.dpi: *//p' "$X" 2>/dev/null | head -1); cur=${cur:-96}
+a=${1:-}
+[ -n "$a" ] || { echo "dpi $cur ($([ -e "$D/dpi-manual" ] && echo manual || echo auto)); usage: rs-dpi auto|96|110|120|144|192"; exit 0; }
+quiet=; [ "${2:-}" = --quiet ] && quiet=1
+if [ "$a" = auto ]; then
+  rm -f "$D/dpi-manual"
+  h=$(xrandr --current 2>/dev/null | awk '/\*/{split($1,a,"x"); print a[2]; exit}'); h=${h:-1080}
+  if   [ "$h" -ge 1800 ]; then a=192
+  elif [ "$h" -ge 1300 ]; then a=144
+  elif [ "$h" -ge 1000 ]; then a=110
+  else a=96; fi
+else
+  case "$a" in ''|*[!0-9]*) echo "usage: rs-dpi auto|96|110|120|144|192"; exit 1;; esac
+  touch "$D/dpi-manual"
+fi
+[ "$a" = "$cur" ] && [ -n "$quiet" ] && exit 0
+f() { awk -v d="$a" -v b="$1" 'BEGIN{printf "%d", b*d/96+0.5}'; }
+grep -q '^Xft.dpi:' "$X" 2>/dev/null && sed -i "s/^Xft.dpi:.*/Xft.dpi: $a/" "$X" || echo "Xft.dpi: $a" >> "$X"
+cs=$(f 32); sed -i "s/^Xcursor.size:.*/Xcursor.size: $cs/" "$X" 2>/dev/null
+xrdb -merge "$X" 2>/dev/null
+# GTK cursor size, panel height / icons (px values do not follow the dpi by themselves; fonts do)
+sed -i "s/^gtk-cursor-theme-size=.*/gtk-cursor-theme-size=$cs/" ~/.config/gtk-3.0/settings.ini 2>/dev/null
+T=~/.config/tint2/tint2rc
+if [ -f "$T" ]; then
+  sed -i -E "s/^panel_size = 100% [0-9]+/panel_size = 100% $(f 40)/; s/^task_maximum_size = ([0-9]+) [0-9]+/task_maximum_size = $(f 230) $(f 40)/; s/^button_max_icon_size = .*/button_max_icon_size = $(f 28)/; s/^systray_icon_size = .*/systray_icon_size = $(f 24)/" "$T"
+  pgrep -x tint2 >/dev/null && { pkill -x tint2; ( tint2 >/dev/null 2>&1 9>&- & ); }
+fi
+if [ -f ~/.config/dunst/dunstrc ]; then sed -i -E "s/^width = .*/width = $(f 360)/; s/^offset = .*/offset = $(f 14)x$(f 48)/" ~/.config/dunst/dunstrc; pgrep -x dunst >/dev/null && { pkill -x dunst; ( dunst >/dev/null 2>&1 9>&- & ); }; fi
+pgrep -x openbox >/dev/null && openbox --reconfigure 2>/dev/null
+[ -n "$quiet" ] || echo "dpi $a applied (panel, text, cursor). Close and reopen apps that are already open."

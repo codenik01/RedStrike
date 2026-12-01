@@ -1,0 +1,36 @@
+---
+componentName:  redstrike
+welcomeStyleCalamares:   true
+welcomeExpandingLogo:   true
+windowExpanding:    normal
+windowSize: 900px,560px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         RedStrike
+    shortProductName:    RedStrike
+    version:             "1.0"
+    shortVersion:        "1.0"
+    versionedName:       RedStrike 1.0
+    shortVersionedName:  RedStrike 1.0
+    bootloaderEntryName: RedStrike
+    productUrl:          https://github.com/codenik01/RedStrike
+    supportUrl:          https://github.com/codenik01/RedStrike/issues
+    knownIssuesUrl:      https://github.com/codenik01/RedStrike/issues
+    releaseNotesUrl:     https://github.com/codenik01/RedStrike
+
+images:
+    productIcon:         "logo.png"
+    productLogo:         "logo.png"
+    productWelcome:      "welcome.png"
+
+style:
+   SidebarBackground:        "#0b0b0d"
+   SidebarText:              "#c8c8c8"
+   SidebarTextCurrent:       "#0b0b0d"
+   SidebarBackgroundCurrent: "#e5484d"
+
+slideshow:               "show.qml"
+slideshowAPI: 2

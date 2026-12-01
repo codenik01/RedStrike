@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=RedStrike
+Comment=RedStrike desktop (tiling or floating, switch live with rs mode)
+Exec=/usr/local/bin/rs-xsession
+TryExec=/usr/local/bin/rs-xsession
+Type=Application
+DesktopNames=RedStrike

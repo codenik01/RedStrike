@@ -4,7 +4,7 @@ network-manager network-manager-gnome network-manager-openvpn wpasupplicant iw w
 xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev xserver-xorg-video-vmware xserver-xorg-video-qxl xinit libgl1-mesa-dri
 x11-xserver-utils x11-xkb-utils xkb-data xinput kbd console-setup keyboard-configuration xterm xdotool wmctrl x11-utils xclip xdg-utils
 lightdm lightdm-gtk-greeter i3-wm i3lock python3-i3ipc openbox tint2 rofi dunst feh picom libnotify-bin
-fonts-jetbrains-mono adwaita-icon-theme gnome-themes-extra librsvg2-common
+fonts-jetbrains-mono fonts-inter papirus-icon-theme adwaita-icon-theme gnome-themes-extra librsvg2-common
 xfce4-terminal thunar thunar-volman xfce4-settings pavucontrol engrampa mousepad xfce4-screenshooter xfce4-power-manager xfce4-taskmanager ristretto mate-calc atril
 gvfs gvfs-backends udisks2 pipewire-pulse wireplumber alsa-utils
 zsh zsh-autosuggestions zsh-syntax-highlighting fzf tmux vim-tiny nano jq ripgrep htop tree unzip zip p7zip-full rsync file bc bash-completion man-db neofetch
@@ -15,3 +15,21 @@ nmap masscan ffuf gobuster whatweb sqlmap hydra john aircrack-ng hcxtools hcxdum
 gdb radare2 binwalk foremost libimage-exiftool-perl python3-pwntools python3-impacket
 pipewire-audio libspa-0.2-modules pasystray fonts-dejavu-core fonts-liberation xdg-user-dirs
 dbus-user-session rtkit
+bubblewrap
+apparmor
+apparmor-utils
+calamares
+squashfs-tools
+efibootmgr
+parted
+gdisk
+dosfstools
+os-prober
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+grub-efi-arm64-bin
+grub-efi-arm64-signed
+shim-signed
